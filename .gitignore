@@ -1,0 +1,30 @@
+# Local configuration / credentials
+.env
+.env.*
+!.env.example
+
+# SQLite data and sidecar files
+*.db
+*.db-*
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Uncommitted runtime data
+uploads/
+coverage/
+*.log
+
+# Generated dependencies/build artifacts
+node_modules/
+**/node_modules/
+dist/
+ui/dist/
+
+# OS/editor
+.DS_Store
+Thumbs.db
