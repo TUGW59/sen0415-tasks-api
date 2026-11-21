@@ -46,29 +46,47 @@ deno task ui:dev
   per R2. Bonus 1 will replace handwritten SQL with generated Drizzle migrations _after
   they are genuinely generated and tested_.
 
-## Database migration work — Bonus 1 (preparation, not claimed)
+## Database migration work — Bonus 1 (verification pending)
 
-We are switching from starter-written SQL toward Drizzle Kit migrations **in two verified
-steps**. The current app intentionally still calls the handwritten `migrate()` so the
-passing baseline remains usable. No migration has been generated yet and the bonus is
-**not claimed**.
+The app and tests now use the Drizzle ORM **libSQL migrator** instead of handwritten
+`CREATE TABLE IF NOT EXISTS` statements. Migration `0000_common_crusher_hogan.sql` was
+generated on Windows with Drizzle Kit and committed in the first Git commit. For the
+required **second actual schema change**, we added nullable `tasks.deleted_at` to
+`src/schema.ts`. It is useful for Bonus 2 (soft-delete/restore) and does not modify the
+baseline Tasks API contract yet.
 
-1. Run **only** `deno task db:generate` in the project root.
-2. Confirm that `drizzle/0000_*.sql` plus `drizzle/meta/` were generated.
-3. Read the generated SQL and compare it with the `users`, `sessions`, and `tasks` fields
-   in `src/schema.ts`. Save these generated files.
-4. **Do not run `deno task db:migrate` yet** on `tasks.db`: the old starter already
-   created tables without Drizzle's migrations journal. Re-applying `CREATE TABLE` on top
-   of those existing tables can fail.
-5. After reviewing the first migration, add a nullable, purposeful `dueDate` field in a
-   second project revision and run `db:generate` again. The next generated migration
-   should perform an `ALTER TABLE`.
-6. Only then switch `src/db.ts` and test helpers to the Drizzle migrator, using a
-   **fresh** local database (preserve any existing `tasks.db` separately).
+**Generate the second migration before running tests or starting the updated server:**
 
-`drizzle.config.ts` and the `db:generate`/`db:migrate` tasks are scaffolding.
-`deno task db:generate` does not need an `npm install` step. Generated migration files
-must be committed, including Drizzle's metadata files.
+```powershell
+deno task db:generate
+Get-ChildItem drizzle -Filter "0001_*.sql"
+Get-Content (Get-ChildItem drizzle -Filter "0001_*.sql").FullName
+```
+
+The new SQL file should include an `ALTER TABLE ... ADD ... deleted_at` operation. Commit
+`drizzle/0001_*.sql`, the new `drizzle/meta/0001_snapshot.json`, and the changed
+`drizzle/meta/_journal.json`. Do **not** create or name these generated files by hand.
+
+**Safe switch for an existing development computer:** The old `tasks.db` was initialized
+by handwritten SQL and has no Drizzle migration history. **Do not** run
+`deno task db:migrate` or the updated server against that existing file. Keep it, and
+point local `.env` at a _new_ database instead:
+
+```powershell
+# In .env (local only, ignored by Git):
+# DATABASE_URL=file:./tasks_migrated.db
+```
+
+After generating `0001`, run `deno fmt`, `deno fmt --check`, `deno lint`,
+`deno task check`, and `deno task test`. The B1 test in `tests/migrations_test.ts` applies
+migration 0000 to a temporary DB, inserts a task, then applies migration 0001 and proves
+the task survives. It also checks that rerunning migrations is harmless. Start the server
+using `deno task dev` only after `.env` points to a new database.
+
+**Status:** Code prepared; generated 0001 and actual Windows/CI tests pending. Bonus 1 is
+**not claimed yet**. After tests pass, update this README with the actual output, the
+generated migration's filename, and change this heading to the exact
+`Bonus 1: Migrations with Drizzle Kit`.
 
 ## Routes (R8 — implementation in progress)
 
@@ -103,12 +121,13 @@ Windows terminal evidence (21 November 2026, Deno 2.9.7):
 - The second Windows run also reconfirmed `fmt --check`, `check`, and `test`: **3 passed,
   0 failed**. VS Code still displayed a `Problems 40` badge; those editor diagnostics have
   not been triaged.
-- GitHub Actions CI has not run; no bonus is claimed yet.
+- GitHub Actions CI #1 succeeded for commit `48b286f` on 2026-11-21.
+- B1 second migration and its tests remain unverified until Windows execution.
 
 ## My own log
 
-Only **one real incident** has been documented so far. At least four more actual problems
-or discoveries must be recorded before submitting; do not fabricate them.
+Two real incidents have been documented so far. At least three more actual problems or
+discoveries must be recorded before submitting; do not fabricate them.
 
 1. **2026-11-21 — Deno lint detected invalid starter UI buttons.** Command: `deno lint`.
    Exact error:
@@ -118,10 +137,25 @@ or discoveries must be recorded before submitting; do not fabricate them.
    to Login/Register/Logout/Advance/Delete and `type="submit"` to Add. **Windows re-test
    passed** on 2026-11-21.
 
-## Bonuses claimed
+2. **2026-11-21 — Git push rejected (HTTP 400) due to invalid remote URL.** The first
+   `git remote add origin` command accidentally kept the example `<KULLANICI_ADIN>` string
+   and Markdown URL syntax. `git push -u origin main` failed with HTTP 400. Replacing
+   `origin` with `https://github.com/TUGW59/sen0415-tasks-api.git` fixed the issue; push
+   completed.
 
-None yet. All 20 bonuses are tracked in `docs/ASSIGNMENT5_MASTER_PLAN.md`. Only add a
-`Bonus N: Title` section once implemented, tested and documented.
+## Bonus 18: Continuous integration
+
+`.github/workflows/ci.yml` runs formatting, linting, type-checking and Deno tests on every
+push and pull request. The first actual GitHub Actions run completed **successfully** on
+2026-11-21 for commit `48b286f`:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/44916360728
+
+## Bonuses not yet claimed
+
+Bonus 1 (migrations) is prepared but needs the second generated SQL and test results.
+Bonus 20 (Git repository) currently has one meaningful commit; further development commits
+and final repository evidence are required. The other bonuses are tracked in
+`docs/ASSIGNMENT5_MASTER_PLAN.md` and are not yet implemented.
 
 ## Submission hygiene
 

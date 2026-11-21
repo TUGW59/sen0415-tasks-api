@@ -2,12 +2,13 @@
 
 ## Ana Gereksinim, Mimari, Bonus ve İlerleme Takip Dosyası
 
-> **Belge sürümü:** 0.5 — 21 Kasım 2026 (Windows kalite kapısı geçti; Drizzle Kit ilk
-> migration hazırlığı eklendi)\
-> **Durum:** Windows: Deno 2.9.7; `fmt --check`, `deno lint`, `deno task check` ve
-> `deno task test` (3 başarılı/0 başarısız) **tekrar doğrulandı**; `/health` çalışıyor.
-> v0.5 `drizzle.config.ts` ve CLI görevleri hazırlandı; **henüz migration dosyası
-> oluşturulmadı**. CI henüz çalışmadı.\
+> **Belge sürümü:** 1.0 — 21 Kasım 2026 (GitHub CI #1 yeşil; Bonus 1 migrator geçiş paketi
+> hazır, uygulama bekliyor)\
+> **Durum:** Windows Deno 2.9.7, fmt/lint/check, 3 test ve `/health` doğrulandı.
+> `0000_common_crusher_hogan.sql` Drizzle Kit ile üretildi; ilk commit `48b286f` GitHub
+> `main` branch'e yüklendi. **GitHub Actions CI #1: success** —
+> https://github.com/TUGW59/sen0415-tasks-api/actions/runs/44916360728. **Bonus 1 v1.0
+> yaması hazır ancak uygulanmadı; ikinci migration ve doğrulama bekliyor.**\
 > **Resmî kaynak:** 20 Kasım 2026 tarihli “Assignment 5: Tasks API” CATS HTML yönergesi;
 > **kaynağın eksiksiz metni Ek A'da**. Aynı yönerge HTML ve TXT olarak karşılaştırıldı.\
 > **Amaç:** 100 puanlık zorunlu kapsam + 20 bonusun **tamamını planın başından itibaren**
@@ -15,32 +16,84 @@
 > uyumlu, açıklanabilir ve testli bir uygulama geliştirmek.
 
 > [!IMPORTANT]
+> **Güncel bilgi:** Bu v1.0 özetini ve aşağıdaki aşama günlüğünü esas al; önceki
+> sürümlerin push/CI hakkındaki bekleme kayıtları geçmişte kalmıştır. Mevcut `.env`
+> dosyasında `DATABASE_URL=file:./tasks.db` varsa **yeni `file:./tasks_migrated.db`**
+> yoluna geçmeden migrator başlatma. Var olan veritabanını silme.
+
 > Bu belge **tasarım + gerçek ilerleme kaydıdır**. Kullanıcının Windows ekranında dört
 > kalite komutu geçti, üç test başarılı ve `/health` doğru JSON döndürüyor. **R1
 > kalite/çalıştırma koşulları doğrulandı**; bütün kaynak dosyalarında `any`/`@ts-ignore`
-> bulunmadığına ilişkin nihai statik tarama ve CI ayrıdır. B1 için yalnız yapılandırma
-> yazıldı; migration üretimi ve Drizzle migrator geçişi yapılmadı.
+> bulunmadığına ilişkin nihai statik tarama ve CI ayrıdır. B1 için ilk SQL migration
+> Drizzle Kit ile Windows üzerinde üretildi (1/2); ikinci migration ve Drizzle migrator
+> geçişi henüz yapılmadı.
 
 ---
 
 ## Sürüm geçmişi / oturum özeti
 
-| Sürüm    | Tarih          | Doğrulanmış yeni bilgi                                                                                                                                       | Kod değişikliği                                                                                                                                   |
-| -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v0.1     | 21.11.2026     | CATS gereksinimleri + 20 bonusu ve ön mimari/izleme planını topladı                                                                                          | Yok                                                                                                                                               |
-| v0.2     | 21.11.2026     | HTML, starter (24 girdi), Week 7 (61 sayfa), SQL (78 sayfa), DBeaver ve Week 5 (25 sayfa) incelendi; öğretim materyali/ödev çelişkileri çözüldü              | Kod yok                                                                                                                                           |
-| **v0.3** | **21.11.2026** | `assignment5/` starter kopyası, güvenli ignore, CI iskeleti, gerçek README, R2 tablo/kısıtlar, 2 DB testi yazıldı; SQL bağımsız SQLite testi geçti; Deno yok | **İlk kod değişiklikleri var; henüz Deno testleri geçmedi**                                                                                       |
-| **v0.4** | **21.11.2026** | **Windows Deno 2.9.7, fmt/check başarılı, 3 test ok, sunucu ve /health çalışıyor; lint 6 hata gösterdi**                                                     | **6 UI button type düzeltildi; README/MD gerçek sonuçla güncellendi; lint tekrar testi bekliyor**                                                 |
-| **v0.5** | **21.11.2026** | **Windows yeniden çalıştırma: fmt/lint/check temiz; testler 3/3 geçti. Editör Problems 40 kaydedildi, tanıları incelenmedi.**                                | **`drizzle.config.ts`, `db:generate` ve `db:migrate` görevleri ve import eşlemeleri eklendi. El yazısı migrate şimdilik korundu; migration 0/2.** |
+| Sürüm        | Tarih          | Doğrulanmış yeni bilgi                                                                                                                                                                                              | Kod değişikliği                                                                                                                                             |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v0.1         | 21.11.2026     | CATS gereksinimleri + 20 bonusu ve ön mimari/izleme planını topladı                                                                                                                                                 | Yok                                                                                                                                                         |
+| v0.2         | 21.11.2026     | HTML, starter (24 girdi), Week 7 (61 sayfa), SQL (78 sayfa), DBeaver ve Week 5 (25 sayfa) incelendi; öğretim materyali/ödev çelişkileri çözüldü                                                                     | Kod yok                                                                                                                                                     |
+| **v0.3**     | **21.11.2026** | `assignment5/` starter kopyası, güvenli ignore, CI iskeleti, gerçek README, R2 tablo/kısıtlar, 2 DB testi yazıldı; SQL bağımsız SQLite testi geçti; Deno yok                                                        | **İlk kod değişiklikleri var; henüz Deno testleri geçmedi**                                                                                                 |
+| **v0.4**     | **21.11.2026** | **Windows Deno 2.9.7, fmt/check başarılı, 3 test ok, sunucu ve /health çalışıyor; lint 6 hata gösterdi**                                                                                                            | **6 UI button type düzeltildi; README/MD gerçek sonuçla güncellendi; lint tekrar testi bekliyor**                                                           |
+| **v0.5**     | **21.11.2026** | **Windows yeniden çalıştırma: fmt/lint/check temiz; testler 3/3 geçti. Editör Problems 40 kaydedildi, tanıları incelenmedi.**                                                                                       | **`drizzle.config.ts`, `db:generate` ve `db:migrate` görevleri ve import eşlemeleri eklendi. El yazısı migrate şimdilik korundu; o aşamada migration 0/2.** |
+| **v0.6**     | **21.11.2026** | **Windows: kalite kontrolü 3/3 test, lint/check temiz; `deno task db:generate` başarılı; `drizzle/0000_common_crusher_hogan.sql` ve `drizzle/meta/{0000_snapshot.json,_journal.json}` oluştu.**                     | **Kod değişikliği yok; GitHub repo + ilk commit için güvenli işlem planı ve kontrol listesi eklendi.**                                                      |
+| **v0.7**     | **21.11.2026** | **Yeni Windows çıktı: `deno fmt --check`, lint, check, test (3/3) temiz. `git add .` ve ilk commit `48b286f` başarılı; `git push` HTTP 400: remote URL içindeki `<KULLANICI_ADIN>` örnek metin olarak bırakılmış.** | **Kod değişikliği yok; GitHub remote düzeltmesi belgelendi.**                                                                                               |
+| **v0.8–0.9** | **21.11.2026** | **`origin` düzeltildi, ilk commit GitHub `main` branch'e push edildi, GitHub Actions CI #1 başarıyla bitti.**                                                                                                       | GitHub kaynaklarında doğrulandı.                                                                                                                            |
+| **v1.0**     | **21.11.2026** | **Uzak kod/CI ve resmî Bonus 1 yönergesi yeniden incelendi.**                                                                                                                                                       | `deletedAt` ile ikinci migration değişikliği + Drizzle migrator + 0000→0001 veri koruma testi yaması hazırlandı. Windows çalıştırması bekleniyor.           |
 
-> **Yeni sohbet için devralma:** Bu dosyayı aç → Bölüm 3 (gerçek starter audit), Bölüm 6
-> (Faz kartları), Bölüm 7 (20 bonus), Bölüm 10 (ADR), Bölüm 11 (ilerleme), Bölüm 12
-> (sıradaki işler). R2 iki DB testi + health testi Windows üzerinde `ok` verdi.
-> `deno lint` ilk çalıştırmada altı `jsx-button-has-type` hatası verdi, v0.4
-> düzeltmesinden sonraki tekrar çalıştırmada **temiz geçti**; fmt/check/test de temiz.
-> v0.5 ile **B1 ilk migration CLI altyapısı** hazır; `drizzle/` üretimi ve migrator geçişi
-> hâlâ yapılmadı. Hiçbir bonus kazanılmış sayılmıyor. F00.1 ✅; F00.2 ✅ (kalite alt
-> adımı); F00.3/4/5 kısmi ve F01.3 kısmi.
+> **Yeni sohbet için devralma:** https://github.com/TUGW59/sen0415-tasks-api `main`;
+> commit `48b286f`, GitHub CI #1 **success** `44916360728` (fmt/lint/check/test). Windows
+> Deno test 3/3, lint/fmt/check green. `drizzle/0000_common_crusher_hogan.sql` ve
+> `drizzle/meta` GitHub'da var. v1.0 yaması (`src/schema.ts` deletedAt nullable;
+> `src/db.ts` Drizzle migrator; `tests/migrations_test.ts`; README; MD) hazır ancak
+> kullanıcı henüz uygulamadı. Yama uygulanınca önce `deno task db:generate` ile Drizzle
+> Kit `0001_*.sql` + `meta` üretmeli, bunun `ALTER TABLE` içerdiği doğrulanmalı; `.env`
+> eski `tasks.db` yerine yeni `tasks_migrated.db` göstermeli. Sonra fmt/lint/check/test ve
+> `/health`, commit/push/CI. İkinci migration ve testler başarılı olmadan Bonus 1
+> tamamlandı denemez. Bonus 18 ilk başarı kanıtı var, Bonus 20 bir committe.
+
+---
+
+## 21 Kasım 2026 — v1.0 aşama günlüğü (güncel)
+
+**GitHub kontrolü:** `https://github.com/TUGW59/sen0415-tasks-api`, ilk commit
+`48b286f6497f51e5ad091dd87de182206d465824`; GitHub CI run `44916360728` completed/success.
+Bonus 18 için ilk gerçek başarı kanıtı vardır. Bonus 20 için yalnız bir anlamlı commit
+vardır; beş commit ve son README kanıtı bekliyor.
+
+**Bonus 1 kriterleri:** (a) Drizzle Kit `0000_*.sql` ✅; (b) ikinci gerçek değişiklik ve
+`0001_*.sql` (ALTER TABLE) ⬜; (c) `src/db.ts` el yazısı SQL yerine Drizzle migrator (v1.0
+yaması hazır, Windows uygulanmadı); (d) başlatma/testlerde migration’ın çalışması ⬜; (e)
+her iki SQL ve meta dosyalarının Git'te olması (0000 ✅ / 0001 ⬜); (f) README kanıtı
+(taslak hazır, gerçek çıktı bekleniyor).
+
+**ADR B1:** İkinci migration için hocanın örnek `dueDate` alanı yerine zaten Bonus 2'nin
+istediği **nullable `tasks.deletedAt`** kullanılacak. Böylece resmi bonuslar dışında
+gereksiz alan eklenmiyor. İlk `tasks` kaydının `status`, `priority`, `createdAt`
+varsayılanları ve auth/route sözleşmesi değişmiyor. Drizzle Kit'in üreteceği ikinci SQL
+elle oluşturulmaz. Soft-delete davranışı B2 aşamasında ayrıca uygulanacak.
+
+**Veri güvenliği:** Eski `tasks.db`, starter el SQL'i ile kurulmuş ve Drizzle migration
+journal'ı bulunmuyor. Yama uygulanınca **eski dosyada `db:migrate`/`dev`
+çalıştırılmamalı**. Yerel `.env` yeni `DATABASE_URL=file:./tasks_migrated.db` kullanmalı.
+Test geçici DB üzerinde `0000`→kayıt ekle→`0001`→veri aynı mı→tekrar migrate kontrolünü
+yapacak.
+
+**v1.0 yaması (hazır ama uygulanmadı):** `src/schema.ts` (deletedAt), `src/db.ts` (Drizzle
+migrator), `tests/migrations_test.ts` (geçiş/veri koruma testi), `README.md`,
+`docs/ASSIGNMENT5_MASTER_PLAN.md`. İş sırası: yama dosyalarını kopyala;
+`deno task db:generate` ile `0001_*.sql` oluştur; SQL ve `meta` dosyalarını incele; `.env`
+DB yolunu yeni boş dosyaya al; `deno fmt`, `deno fmt --check`, `deno lint`,
+`deno task check`, `deno task test`, `deno task dev` ve `/health`; commit+push; GitHub
+Actions doğrula. **`deno task db:generate` çalıştırılmadan yeni geçiş testi başarılı
+olamaz.**
+
+**Kanıt düzeyi:** v1.0 bu ortamda Deno ile yürütülmedi; eklenen test için henüz Windows
+`ok` çıktısı yok. Test 4/4 varsayılmıyor; ikinci SQL henüz üretilmedi. İlk GitHub CI
+yeşil.
 
 ---
 
@@ -427,16 +480,15 @@ bir bağımlılığa göre daha sonra kodlanabilir; bu “sonradan düşünülm�
 - [x] **F00.2** ✅ Windows Deno 2.9.7, `fmt --check`, `lint`, `check`, `test` (3 passed /
       0 failed), sunucu ve `/health` doğru çıktı. R1 kalite kapısı geçti; sonraki kod
       değişikliklerinde tekrar test edilecek.
-- [ ] **F00.3** 🟡 Git repo **yerel çalışma kopyasında başlatıldı**; `.gitignore`
-      genişletildi; henüz gerçek kullanıcı kimliğiyle anlamlı commit / uzak repo / hoca
-      erişimi yok. **B20 tamamlanmadı**.
+- [x] **F00.3** ✅ GitHub remote düzeltildi ve ilk commit `48b286f` `main` dalına push
+      edildi. `.env` ve `tasks.db` staging listesinde yoktu. **B20 için 5 anlamlı commit
+      henüz tamamlanmadı.**
 - [ ] **F00.4** 🟡 `README.md` iskeleti yazıldı; gerçek isim/numara, çıktılar ve
       açıklamalar eksik. İçerik: ad/numara, sistem gereksinimleri, tasarım, route,
       `My own log`, bonus başlıkları/kanıt alanları. Boş/gelecek işler başarı gibi
       gösterilmeyecek. **R8**.
-- [ ] **F00.5** 🟡 `.github/workflows/ci.yml` yazıldı, fakat GitHub'a push edilmedi;
-      hiçbir koşu/yeşil-kırmızı kanıt yok. İlk CI pipeline'ı `fmt / lint / check / test`
-      için kur; zamanında yeşil/red kanıt biriktir. **B18** başlangıcı.
+- [x] **F00.5** ✅ GitHub Actions CI #1 (run 44916360728) 21.11.2026 `success`: format,
+      lint, type-check, test. Yeni commitlerde CI tekrar doğrulanacak.
 - [ ] **F00.6** İleride migration/DB yolu, config, token, upload, KV, cron, deploy
       kullanım senaryoları için ortam tablosunu belge. **B1/B6/B7/B11/B12/B14/B16/B17/B19
       tasarımı**.
@@ -448,13 +500,11 @@ bir bağımlılığa göre daha sonra kodlanabilir; bu “sonradan düşünülm�
       yapılacak.
 - [x] **F01.2** ✅ `tests/db_test.ts` içindeki iki Deno DB testi Windows üzerinde geçti;
       health ile toplam 3 test.
-- [ ] **F01.3** 🟡 **B1** v0.5 `drizzle.config.ts`, `db:generate`, `db:migrate` ve import
-      map yazıldı. **Migration 0/2**; birinci SQL Deno Drizzle Kit ile oluşturulmalı,
-      sonra gerçek `dueDate` şema değişimi ve ikinci migration. Sonunda eski el yazısı SQL
-      kaldırılıp `migrate(db, {migrationsFolder: ...})` kullanılacak; yeni testlerde
-      doğrulanacak.
-- [ ] **F01.4** **B2** `deletedAt` alanını şemaya/migration'a güvenli ekle (restoration
-      endpoint sonraki fazda). Soft-delete sorgu kurallarını tasarla.
+- [ ] **F01.3** 🟡 B1 `0000` Drizzle Kit üretildi ve GitHub’a push edildi. v1.0 yamada
+      Drizzle migrator ve 0000→0001 geçiş testi hazır. **0001 henüz üretilmedi; yama ve
+      Deno testleri kullanıcı bilgisayarında uygulanmadı.**
+- [ ] **F01.4** 🟡 B2 için nullable `deletedAt` v1.0 yamada hazır. Silme, restore, kayıt
+      transaction ve rollback testleri henüz yazılmadı.
 - [ ] **F01.5** **B9** `role` default user ve **B12** attachment alanı ile **B14**
       tamamlanma tarihi ihtiyacının schema değişikliklerini migration'larla planla. Her
       alan yalnızca gerçekten implement edildiğinde eklenebilir.
@@ -1867,3 +1917,209 @@ generate komutu DB'nin verilerini silmez.
 **Bonus ilerlemesi:** B1 = **yalnız config ve generate komutu hazır**; **0/2 migration**,
 bonus henüz kazanılmış değil. R1 testleri önceki v0.4'ten yeşil; v0.5 için yeni yerel
 komutlar çalıştırılmadı.
+
+---
+
+## 17. Windows migration doğrulaması ve GitHub başlangıcı — v0.6 (21.11.2026)
+
+### 17.1 Kullanıcının gerçekten çalıştırdığı komutlar
+
+- `deno fmt`: README ve docs MD tekrar formatlandı; `Checked 21 files`.
+- `deno task check`: `src/*.ts tests/*.ts` kapsamındaki dosyalar hata vermedi.
+- `deno lint`: `Checked 14 files`, hata yok.
+- `deno task test`: **3 passed / 0 failed**: DB 2, health 1; `auth_test.ts` ve
+  `tasks_test.ts` henüz **0 test**.
+- `deno task db:generate`: **başarılı**; çıktı `3 tables`, `sessions 3 columns`,
+  `tasks 6 columns`, `users 4 columns`, `users` için 1 unique index ve beklenen 2 FK.
+- Üretilen dosyalar: `drizzle/0000_common_crusher_hogan.sql`,
+  `drizzle/meta/0000_snapshot.json`, `drizzle/meta/_journal.json`.
+- Kullanıcının yapıştırdığı SQL'de `sessions`, `tasks`, `users` tabloları,
+  `users_email_unique` indeksi, `tasks_status_check` ve `tasks_priority_check` CHECK
+  kısıtları var. `tasks.created_at` SQL `strftime('%s','now')` varsayılanını kullanıyor.
+- **Kesin sınır:** `db:generate` yalnızca dosya üretir. `deno task db:migrate`
+  **çalıştırılmadı**; Drizzle migrator ile temiz DB, ikinci migration ve veri korunumu
+  testleri hâlâ açık. B1 **henüz tamamlanmadı**.
+
+### 17.2 GitHub başlangıcı — Bonus 20 (hazırlık, henüz kazanılmadı)
+
+**Karar (ADR-016):** GitHub'a ilk anlamlı commit **şimdi** atılacak. Git geçmişi geriye
+dönük uydurulmayacak. İlk commit'te mevcut starter + R2 + üretilmiş ilk migration ve hazır
+CI iskeleti aynı başlangıç durumu olarak kaydedilir. Sonraki ayrı işler için **gerçekten**
+4+ yeni anlamlı commit atılır. `README.md` içine gerçek URL, öğretmen erişimi ve kanıtlar
+ancak doğrulanınca yazılır.
+
+**Git öncesi doğrulama:**
+
+```powershell
+# Mevcut proje kökünde, en içteki assignment5 klasöründe
+Get-Location
+git --version
+git status
+# 'not a git repository' hatası varsa yalnız bir kez:
+git init -b main
+# Aşağıdakilerin ikisi de .gitignore kapsamında olmalı:
+git check-ignore -v .env tasks.db
+# Gereken migration dosyalarını doğrula:
+Get-ChildItem drizzle -Recurse
+```
+
+**İlk commit:**
+
+```powershell
+git add .
+git status --short
+git diff --cached --name-only
+# ÖN KOŞUL: .env, tasks.db, *.db-*, node_modules/, uploads/ staging'de YOK;
+#          drizzle/0000_*.sql ve drizzle/meta/* staging'de VAR.
+git commit -m "chore: initialize Deno Tasks API and baseline migration"
+git branch -M main
+```
+
+**Uzak depo:** GitHub web arayüzünden `sen0415-tasks-api` adında yeni bir depo oluştur.
+İlk oluştururken README/.gitignore/lisans ekleme (mevcut yerel dosyalarla çift başlangıç
+olmasın). İlk etapta **Private** seçimi; hocanın duyurduğu GitHub hesabına erişim vermek
+gerektiğinde repo **Settings → Collaborators** bölümünden davet et. URL'yi gerçek
+kullanıcı adına göre değiştirdikten sonra:
+
+```powershell
+git remote add origin https://github.com/<GITHUB_KULLANICI_ADI>/sen0415-tasks-api.git
+git push -u origin main
+```
+
+`origin` zaten varsa `git remote -v` ile incele; yanlış URL varsa
+`git remote set-url origin <GERCEK_REPO_URL>` kullan. Push sonrası **Actions** sekmesinde
+`fmt`, `lint`, `check`, `test` sonucu kontrol edilir. B18 için **ilk başarılı workflow**
+ve yönergede istenen hata örneği ayrıca kanıtlanacaktır; başarısızsa hata metni günlüğe
+kaydedilir.
+
+**GitHub'da bulunması gerekenler:** `src/`, `tests/`, `ui/`, `drizzle/` + `meta/`,
+`drizzle.config.ts`, `deno.json`, `deno.lock`, `.github/workflows/ci.yml`, `.gitignore`,
+`.env.example`, `README.md`, `docs/`. **Bulunmaması gerekenler:** `.env`, `tasks.db`,
+diğer `*.db`, `node_modules`, `uploads/`, gerçek parola veya token.
+
+**B20 kalite ölçütleri:** Repo erişilebilirliği, en az beş _gerçek_ anlamlı commit, gizli
+veri sızmaması, `git clone` sonrası yalnız Deno ile `deno task test` geçmesi ve hocaya
+erişim. **Şu an:** 1 doğrulanmış yerel commit (`48b286f`) / repo URL doğrulanmadı / CI
+koşusu yok; durum 🟡.
+
+**Takip:** İlk push sonrası gerçek commit SHA, uzak URL, CI koşu sonucu, hata/çözüm ve
+`README.md` Bonus 20 kaydı eklenerek v0.7 hazırlanacak. Burada verilmemiş bir GitHub
+kullanıcı adı, repo adresi veya öğretmen hesabı **tahmin edilmez**.
+
+## 18. GitHub ilk commit gerçekleşti, push URL hatası — v0.7 (21.11.2026)
+
+**Kullanıcının PowerShell çıktısıyla doğrulanan:**
+
+- `deno fmt` Drizzle meta JSON ve README dosyalarını biçimlendirdi; `deno fmt --check` 24
+  dosya ile başarılı.
+- `deno lint` 14 dosyada temiz; `deno task check` hatasız; `deno task test` sonucunda
+  `3 passed | 0 failed`.
+- `git add .` başarıyla tamamlandı; Windows'taki `LF will be replaced by CRLF` uyarıları
+  satır sonu dönüştürmesiyle ilgili, commit'i engellemedi.
+- `git status --short` 27 yeni dosya gösterdi: `.github/workflows/ci.yml`, SQL migration,
+  Drizzle snapshot ve diğer proje dosyaları dahil. Liste `.env`, `tasks.db` veya
+  `node_modules` **içermiyor**. Bu, sadece gösterilen staging listesinin kanıtıdır; ayrıca
+  `git check-ignore -v .env tasks.db` ile kontrol edilebilir.
+- İlk Git commit **başarıyla oluşturuldu**: `48b286f`
+  (`chore: initialize Deno Tasks API and baseline migration`), 27 dosya. **Bir anlamlı
+  commit** mevcut.
+- `git remote add origin https://github.com/<KULLANICI_ADIN>/sen0415-tasks-api.git` örnek
+  metni aynen kullandığı için `git push -u origin main` **HTTP 400 ile başarısız**. Bu,
+  Deno veya SQL hatası değildir. GitHub repo varlığı ve erişim yetkisi henüz doğrulanmadı.
+
+**Çözüm (yerel PowerShell; mevcut commit korunur):**
+
+```powershell
+git remote -v
+# Önce https://github.com/new üzerinde sen0415-tasks-api reposunu gerçek hesapta oluştur;
+# var olanı tekrar oluşturma; başlangıçta ek README/.gitignore/license seçme.
+# Repo sayfası -> Code -> HTTPS -> gerçek URL'yi kopyala.
+git remote set-url origin https://github.com/GERCEK_KULLANICI_ADI/sen0415-tasks-api.git
+git remote -v
+git push -u origin main
+```
+
+`GERCEK_KULLANICI_ADI` **yer tutucudur**, aynen yazılmamalıdır. Önerilen görünürlük
+`Private`; gerekirse hocaya collaborator izni. İşlem sonrası `git status -sb`, GitHub
+repository sayfası ve Actions koşusu doğrulanacak. **GitHub'a push başarılı olduğunu
+söylemek için başarı mesajı görülmelidir.**
+
+**Sıradaki kayıt:** remote gerçek URL (gizli bilgi yoksa), ilk push sonucu, Actions
+fmt/lint/check/test ve varsa hata logu. İkinci migration ve migrator adımı hâlâ beklemede;
+mevcut `tasks.db` üzerinde `db:migrate` çalıştırılmayacak.
+
+## 19. GitHub repo bağlantısı doğrulandı, yanlış `origin` düzeltmesi — v0.8 (21.11.2026)
+
+**Doğrulanmış yeni bilgiler:** GitHub bağlantısıyla `TUGW59/sen0415-tasks-api` deposu
+sorgulandı; depo **mevcut**, varsayılan dalı `main`, görünürlüğü **public**, klon URL'si
+`https://github.com/TUGW59/sen0415-tasks-api.git`. Bağlı hesapta push yetkisi görülüyor.
+Sorgu sırasında repo boyutu **0**; yerel commit henüz GitHub'a yüklenmiş olarak
+kanıtlanmadı.
+
+**Yerel hata:** Kullanıcı yanlışlıkla Markdown/yer tutuculu
+`https://github.com/<KULLANICI_ADIN>/sen0415-tasks-api.git` ifadesini `origin` olarak
+girmiş; `git push -u origin main` HTTP 400 ile sonuçlandı. İlk yerel commit `48b286f`
+**başarılı ve korunmuş**; yeniden init/add/commit gerekmiyor.
+
+**Doğru PowerShell adımları:**
+
+```powershell
+git remote set-url origin https://github.com/TUGW59/sen0415-tasks-api.git
+git remote -v
+git push -u origin main
+git status -sb
+```
+
+**Güvenlik ve teslim kontrolü:** Public repo, önceki Private önerisinden farklıdır;
+isteniyorsa GitHub **Settings → General → Danger Zone → Change repository visibility**
+altında Private yapılabilir. Push sonrası repo dosyalarında `.env` ve `tasks.db`
+bulunmadığı ayrıca kontrol edilecek. `LF/CRLF` mesajları Windows satır sonu uyarılarıdır,
+push başarısızlığının sebebi değildir. **CI koşusu ve Bonus 18/20 henüz doğrulanmadı**.
+Deno/SQL tarafında son doğrulama `3 passed, 0 failed`, `fmt/lint/check` temiz.
+
+---
+
+## 20. GitHub ilk push başarılı — v0.9 (21.11.2026)
+
+**Kaynak:** Kullanıcının PowerShell ekran görüntüsü; ayrıca GitHub bağlı hesap üzerinden
+commit doğrulaması.
+
+- `git remote set-url origin https://github.com/TUGW59/sen0415-tasks-api.git`
+  çalıştırıldı.
+- `git remote -v`: fetch ve push URL'leri aynı ve doğru.
+- `git push -u origin main`: `[new branch] main -> main`; `main` uzak `origin/main` dalını
+  izliyor.
+- İkinci `git push -u origin main`: `Everything up-to-date` — beklenen, hata değil.
+- Uzak GitHub commit doğrulandı:
+  [`48b286f`](https://github.com/TUGW59/sen0415-tasks-api/commit/48b286f6497f51e5ad091dd87de182206d465824),
+  `chore: initialize Deno Tasks API and baseline migration`.
+- Repo adresi: `https://github.com/TUGW59/sen0415-tasks-api`; GitHub sorgusunda görünürlük
+  **public**. Bu durumda öğretmen erişimi açısından ayrı erişim daveti gerekmeyebilir;
+  ödev politikasına göre kararlaştırılacak.
+- Push öncesindeki yerel kalite sonuçları: `deno fmt --check` başarılı, `deno lint`
+  başarılı, `deno task check` başarılı, `deno task test` **3 passed, 0 failed**.
+- İlk SQL migration dosyası üretildi ve commit'e eklendi, ancak `db:migrate` ile **henüz
+  uygulanıp doğrulanmadı**. **Bonus 1 tamamlandı denemez.**
+- **GitHub Actions sonucu henüz doğrulanmadı**. İlk workflow koşusunun `fmt`, `lint`,
+  `check`, `test` adımlarını ve sonuçlarını GitHub Actions üzerinden incele; Bonus 18 şu
+  anda tamamlanmış sayılmaz.
+- Bonus 20 için gerçek ilk commit doğrulandı (**1 / en az 5 anlamlı commit**); diğer
+  commit'ler kod geliştikçe atılacak. **Bonus 20 de henüz tamamlanmadı.**
+
+### Sıradaki net adımlar
+
+1. `https://github.com/TUGW59/sen0415-tasks-api/actions` üzerinden ilk CI koşusunun
+   sonucunu gör, hata varsa logunu kaydet. Çıktı yeşilse ekran görüntüsü veya workflow
+   linkini README'ye ekle.
+2. `git status -sb` ile yerel çalışma ağacını kontrol et;
+   `docs/ASSIGNMENT5_MASTER_PLAN.md` güncellemesinin GitHub'dakiyle aynı tutulması
+   gerekir.
+3. Mevcut **`tasks.db` üzerinde** ilk migration'ı çalıştırma; tablolar `initDb` tarafından
+   zaten oluşturulduğu için `CREATE TABLE` çakışır. Önce geçici, boş SQLite DB üzerinde
+   ilk migration'ı uygula ve sorgu/test ile doğrula. Verilerin korunduğu ikinci şema
+   değişikliğini bundan sonra ekle.
+4. Ayrı, anlamlı kod değişikliğini kendi `git commit` mesajıyla kaydet ve `git push` yap.
+   Yeni repository oluşturulmayacak.
+
+**Durum:** Repo/ilk push ✅; yerel format/lint/check/3 test ✅; Github CI ⏳; B1 ikinci
+migration ⏳; auth/tasks CRUD/test sayısı ⏳.

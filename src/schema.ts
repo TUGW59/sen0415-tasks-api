@@ -31,6 +31,8 @@ export const tasks = sqliteTable(
     priority: text("priority", { enum: ["low", "medium", "high"] })
       .notNull().default("medium"),
     createdAt: integer("created_at").notNull().default(sql`(strftime('%s','now'))`),
+    // Prepared for Bonus 2: nullable, so old tasks stay valid during migration.
+    deletedAt: integer("deleted_at"),
   },
   (table) => [
     check("tasks_status_check", sql`${table.status} IN ('todo', 'in-progress', 'done')`),
