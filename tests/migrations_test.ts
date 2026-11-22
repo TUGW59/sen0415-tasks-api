@@ -63,3 +63,53 @@ Deno.test("B1: migration 0001 preserves task data and rerunning is safe", async 
     await Deno.remove(firstOnly, { recursive: true }).catch(() => {});
   }
 });
+
+Deno.test("B9: migration 0002 adds default user role without losing old accounts", async () => {
+  const file = await Deno.makeTempFile({ suffix: ".db" });
+  const beforeRoles = await Deno.makeTempDir({ prefix: "tasks-before-role-" });
+  const connection = createDb(`file:${file}`);
+  try {
+    const journal = JSON.parse(
+      await Deno.readTextFile("./drizzle/meta/_journal.json"),
+    ) as {
+      entries: Array<{ tag: string; idx: number }>;
+    };
+    assert(journal.entries.length >= 3, "Generate migration 0002 with Drizzle Kit first");
+    assert(journal.entries[2].tag.startsWith("0002_"));
+    await Deno.mkdir(`${beforeRoles}/meta`);
+    for (const entry of journal.entries.slice(0, 2)) {
+      await Deno.copyFile(
+        `./drizzle/${entry.tag}.sql`,
+        `${beforeRoles}/${entry.tag}.sql`,
+      );
+    }
+    await Deno.writeTextFile(
+      `${beforeRoles}/meta/_journal.json`,
+      JSON.stringify({
+        ...journal,
+        entries: journal.entries.slice(0, 2),
+      }),
+    );
+    await migrate(connection, beforeRoles);
+    await connection.client.execute({
+      sql: "INSERT INTO users (email, password_hash) VALUES (?, ?)",
+      args: ["before-role@example.test", "test-only"],
+    });
+    await migrate(connection);
+    const response = await connection.client.execute({
+      sql: "SELECT email, role FROM users WHERE email = ?",
+      args: ["before-role@example.test"],
+    });
+    assertEquals(response.rows.length, 1);
+    assertEquals(response.rows[0].role, "user");
+    await migrate(connection);
+    assertEquals(
+      (await connection.client.execute("SELECT count(*) AS n FROM users")).rows[0].n,
+      1,
+    );
+  } finally {
+    connection.client.close();
+    await Deno.remove(file).catch(() => {});
+    await Deno.remove(beforeRoles, { recursive: true }).catch(() => {});
+  }
+});

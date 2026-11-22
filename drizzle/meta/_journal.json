@@ -15,6 +15,13 @@
       "when": 1795278153431,
       "tag": "0001_dizzy_masked_marvel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795333984392,
+      "tag": "0002_colossal_multiple_man",
+      "breakpoints": true
     }
   ]
 }

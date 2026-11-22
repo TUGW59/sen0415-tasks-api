@@ -1,9 +1,13 @@
 // STUDENT NAME, STUDENT NUMBER
 import { createApp } from "./app.ts";
+import { loadConfig } from "./config.ts";
 import { createDb, migrate } from "./db.ts";
 
-const db = createDb(Deno.env.get("DATABASE_URL") ?? "file:./tasks.db");
-await migrate(db);
+const config = loadConfig(Deno.env.toObject());
+const connection = createDb(config.DATABASE_URL);
+await migrate(connection);
 
-const port = Number(Deno.env.get("PORT") ?? 8000);
-Deno.serve({ port }, createApp(db).fetch);
+Deno.serve(
+  { port: config.PORT },
+  createApp(connection, { jwtSecret: config.JWT_SECRET }).fetch,
+);

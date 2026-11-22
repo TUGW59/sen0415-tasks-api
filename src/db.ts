@@ -7,9 +7,9 @@ import * as schema from "./schema.ts";
 export type Db = ReturnType<typeof createDb>;
 
 /** Open a database. Tests use a separate temporary SQLite file. */
-export function createDb(url: string) {
+export function createDb(url: string, options: { logger?: boolean } = {}) {
   const client = createClient({ url });
-  const db = drizzle(client, { schema });
+  const db = drizzle(client, { schema, logger: options.logger ?? false });
   return { db, client };
 }
 

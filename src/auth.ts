@@ -1,34 +1,86 @@
 // STUDENT NAME, STUDENT NUMBER
+// B7: JWT authentication; B9: signed, least-privilege role claims.
 import bcrypt from "bcryptjs";
-import type { Db } from "./db.ts";
+import { jwtVerify, SignJWT } from "jose";
+import type { MiddlewareHandler } from "hono";
+import type { AppEnv } from "./http.ts";
+
+export type Role = "user" | "admin";
+export type AuthClaims = { userId: number; role: Role };
 
 export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
 
-const SESSION_SECONDS = 60 * 60; // a session lives for one hour
-
-/** Log a user in: store a random token for them and return it. */
-export async function createSession(db: Db, userId: number): Promise<string> {
-  const token = crypto.randomUUID();
-  await db.client.execute({
-    sql:
-      "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, strftime('%s','now') + ?)",
-    args: [token, userId, SESSION_SECONDS],
-  });
-  return token;
+/** Role comes ONLY from the database at login, never from request JSON. */
+export function signToken(
+  userId: number,
+  jwtSecret: string,
+  expiresAt = Math.floor(Date.now() / 1000) + 60 * 60,
+  role: Role = "user",
+): Promise<string> {
+  return new SignJWT({ role })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(userId))
+    .setIssuedAt()
+    .setExpirationTime(expiresAt)
+    .sign(new TextEncoder().encode(jwtSecret));
 }
 
-/** Return the user id that owns a valid, unexpired token, or null. */
-export async function userIdFromToken(db: Db, token: string): Promise<number | null> {
-  const res = await db.client.execute({
-    sql:
-      "SELECT user_id FROM sessions WHERE token = ? AND expires_at > strftime('%s','now')",
-    args: [token],
-  });
-  const id = res.rows[0]?.user_id;
-  return id === undefined ? null : Number(id);
+/** One-hour, HS256-only tokens. Role must be one of the two supported values. */
+export async function verifyClaims(
+  token: string,
+  jwtSecret: string,
+): Promise<AuthClaims | null> {
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(jwtSecret), {
+      algorithms: ["HS256"],
+    });
+    const id = Number(payload.sub);
+    if (
+      typeof payload.sub !== "string" || !/^\d+$/.test(payload.sub) ||
+      !Number.isSafeInteger(id) || id <= 0 || typeof payload.exp !== "number" ||
+      (payload.role !== "user" && payload.role !== "admin")
+    ) {
+      return null;
+    }
+    return { userId: id, role: payload.role };
+  } catch {
+    return null;
+  }
 }
 
-// TODO R3: write a Hono middleware factory `requireAuth(db)` that reads "Authorization: Bearer <token>",
-// answers 401 when it is missing or unknown (use userIdFromToken), and otherwise stores the
-// user id with c.set("userId", id) so that the routes can use it.
+/** Retain the earlier public verifier for v1.6 tests and callers. */
+export async function verifyToken(
+  token: string,
+  jwtSecret: string,
+): Promise<number | null> {
+  return (await verifyClaims(token, jwtSecret))?.userId ?? null;
+}
+
+export function requireAuth(jwtSecret: string): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const authorization = c.req.header("authorization") ?? "";
+    const token = /^Bearer\s+([^\s]+)$/i.exec(authorization)?.[1];
+    const claims = token ? await verifyClaims(token, jwtSecret) : null;
+    if (!claims) {
+      return c.json({ error: "unauthorized", requestId: c.get("requestId") }, 401);
+    }
+    c.set("userId", claims.userId);
+    c.set("role", claims.role);
+    await next();
+  };
+}
+
+/** B9: requireAuth must run first; unauthorized = 401, insufficient role = 403. */
+export function requireRole(...roles: Role[]): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const role = c.get("role");
+    if (!role) {
+      return c.json({ error: "unauthorized", requestId: c.get("requestId") }, 401);
+    }
+    if (!roles.includes(role)) {
+      return c.json({ error: "forbidden", requestId: c.get("requestId") }, 403);
+    }
+    await next();
+  };
+}
