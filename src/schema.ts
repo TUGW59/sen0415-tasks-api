@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 

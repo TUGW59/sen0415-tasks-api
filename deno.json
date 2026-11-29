@@ -13,7 +13,9 @@
     "dev:test": "deno run --env-file=.env.test -A src/main.ts",
     "start:production": "deno run --env-file=.env.production -A src/main.ts",
     "admin:promote": "deno run --env-file=.env -A scripts/promote_admin.ts",
-    "summary:compare": "deno run -A scripts/compare_summary.ts"
+    "summary:compare": "deno run -A scripts/compare_summary.ts",
+    "seed": "deno run --env-file=.env -A scripts/seed.ts",
+    "evidence": "deno run -A scripts/capture_http.ts"
   },
   "imports": {
     "hono": "npm:hono@^4",

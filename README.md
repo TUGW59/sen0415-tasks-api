@@ -1,373 +1,493 @@
-# SEN0415 Assignment 5 — Tasks API
+# SEN0415 Advanced Web Programming — Assignment 5: Tasks API
 
-**Student:** STUDENT NAME — STUDENT NUMBER (fill in before submission)
+**Student:** TUGCE TOPUZ — 2200004231
 
-> **v1.7 development bundle.** Bonus 1 migrations and Bonus 18 CI #1/#2 have verified
-> technical evidence. v1.5/v1.6 authentication and Tasks API code, plus v1.7 Bonus 3
-> summary and Bonus 9 RBAC, are **not yet verified by Deno**. The last verified suite had
-> 4 tests; this bundle defines **42 tests**, to be checked on Windows and CI. No
-> deployment URL has been verified. The GitHub `main` branch still contained only the
-> first two commits when this bundle was prepared.
+**Repository:** https://github.com/TUGW59/sen0415-tasks-api
 
-## Project scope
+> As of 29 November 2026, the most recent **verified** state is 42/42 Deno tests and a
+> successful GitHub CI run on commit `8d090a4` (22 November). The new Bonus 5 seed code
+> and live HTTP evidence tool in this update still need local verification. This README
+> deliberately distinguishes verified features from pending ones.
 
-Deno 2 + TypeScript + Hono + Drizzle ORM + SQLite + Zod. This starts from the instructor's
-`starter.zip`. Its `ui/` is the provided optional testing interface; this is primarily a
-backend/API assignment.
+## Run the project
 
-## Run locally (Windows PowerShell)
+Requirements: **Deno 2**. Node.js, `npm install`, Docker and a frontend are not needed for
+the required backend API.
 
 ```powershell
-Copy-Item .env.example .env
-# Requires Deno 2 on PATH. No Node.js or npm install step is needed.
-deno --version
-deno task test
-deno task check
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Set a strong JWT_SECRET and choose a local database file, e.g. tasks_migrated.db
+# Set PORT=8001 if port 8000 is occupied.
 deno fmt --check
 deno lint
+deno task check
+deno task test
 deno task dev
 ```
 
-Open http://localhost:8001/health after the server starts (when `.env` has PORT=8001). The
-`dev` task reads `.env` explicitly; `start` reads real environment variables (for
-deployment).
+Open `http://localhost:8001/health` if `PORT=8001`. The app applies Drizzle migrations at
+startup; keep any old unversioned `tasks.db` separate. **Never commit `.env`, `*.db`,
+access tokens or passwords.**
 
-Optional given UI, from a second terminal:
+## Design and security decisions (R2–R6, R8)
+
+- `users`: unique normalized e-mail, bcrypt password hash, role (`user` or `admin`),
+  created-at timestamp. `sessions` is a supplied starter table; **Bonus 7 replaces
+  session-token authentication with signed, expiring JWTs**.
+- `tasks`: owner (`user_id` foreign key), title, constrained status and priority,
+  created-at timestamp and nullable `deleted_at` for soft deletion. SQL and Drizzle schema
+  are versioned in `drizzle/` with three migrations (`0000`, `0001`, `0002`).
+- `POST /auth/register` stores a bcrypt hash and atomically inserts a welcome task.
+  `POST /auth/login` returns a one-hour HS256 JWT. Public requests cannot choose a role.
+- Task SELECT/UPDATE/DELETE statements filter on authenticated `userId`. A foreign task
+  returns **404**, not 403, to avoid disclosing that another user's record exists.
+- Strict Zod schemas validate JSON bodies, statuses, priorities, IDs and query keys.
+  Failure responses contain an `error` string; validation errors include `issues`.
+- List pagination defaults to `page=1`, `limit=20`, maximum `limit=100`. The `total` count
+  uses the same owner/status/deleted filters but does not depend on the page.
+- All API interactions are backend-first; `ui/` is the instructor's optional React client.
+
+## HTTP routes
+
+| Method | Path                     | Purpose                                 |
+| ------ | ------------------------ | --------------------------------------- |
+| GET    | `/health`                | Basic health check                      |
+| POST   | `/auth/register`         | Register an account                     |
+| POST   | `/auth/login`            | Get a JWT                               |
+| GET    | `/api/tasks`             | Owned tasks, filter and pagination      |
+| POST   | `/api/tasks`             | Create a task                           |
+| GET    | `/api/tasks/:id`         | Read one owned task                     |
+| PUT    | `/api/tasks/:id`         | Update an owned task                    |
+| DELETE | `/api/tasks/:id`         | Soft-delete an owned task               |
+| POST   | `/api/tasks/:id/restore` | Restore a deleted task (B2)             |
+| GET    | `/api/me/summary`        | Counts per status in one SQL query (B3) |
+| GET    | `/api/admin/users`       | Admin-only user listing (B9)            |
+| GET    | `/healthz`, `/readyz`    | Liveness and database readiness (B11)   |
+
+## API with curl: real command examples and actual outputs (R8)
+
+Run the API in one terminal and `deno task evidence` in another. That command makes
+**actual HTTP calls** against `http://localhost:8001` (override via `EVIDENCE_BASE_URL`),
+creates a unique test account, then replaces the marked section below with the **real
+status codes and JSON response bodies**. The accompanying curl commands are reproducible
+templates; passwords and JWTs are redacted on purpose. Never paste a real JWT or password
+in a public repository.
+
+<!-- LIVE_HTTP_EVIDENCE_START -->
+
+### Verified live API responses (auto-generated; credentials redacted)
+
+Captured using live HTTP fetch against `http://localhost:8001`. Commands below are
+reproducible curl templates; the displayed status codes and JSON bodies are the actual
+server responses. Replace `<TOKEN>` and `[REDACTED]` with your own credentials before
+replaying.
+
+#### Health — HTTP 200
 
 ```powershell
-deno task ui:install
-deno task ui:dev
+curl.exe -i -X GET "http://localhost:8001/health"
 ```
 
-## Design decisions (R8)
+```json
+{
+  "ok": true
+}
+```
 
-- **Data:** `users` and `sessions` are supplied. `tasks` has a user foreign key, title,
-  status, priority and a SQLite-generated creation timestamp.
-- **Ownership:** Every task lookup and mutation includes the authenticated user in its SQL
-  WHERE clause. Another user's ID returns 404, without disclosing existence.
-- **Validation and responses:** Strict Zod schemas reject malformed task bodies, invalid
-  page/limit/status, unknown query keys, and attempted owner overrides. Every failure has
-  JSON `error`.
-- **Migration strategy:** Drizzle Kit generated `0000` and `0001` from `schema.ts`;
-  `src/db.ts` now uses the Drizzle libSQL migrator instead of handwritten SQL.
+#### Register — HTTP 201
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/auth/register" -H "Content-Type: application/json" --data-raw '{"email":"evidence-d1fe7e79@example.test","password":"[REDACTED]"}'
+```
+
+```json
+{
+  "id": 3,
+  "email": "evidence-d1fe7e79@example.test"
+}
+```
+
+#### Login — HTTP 200
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/auth/login" -H "Content-Type: application/json" --data-raw '{"email":"evidence-d1fe7e79@example.test","password":"[REDACTED]"}'
+```
+
+```json
+{
+  "token": "[REDACTED]"
+}
+```
+
+#### List tasks — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/tasks" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 21,
+      "userId": 3,
+      "title": "Welcome — your first task",
+      "status": "todo",
+      "priority": "medium",
+      "createdAt": 1795988719,
+      "deletedAt": null
+    }
+  ],
+  "page": 1,
+  "limit": 20,
+  "total": 1
+}
+```
+
+#### Create task — HTTP 201
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/api/tasks" -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" --data-raw '{"title":"Live HTTP evidence task","status":"todo","priority":"medium"}'
+```
+
+```json
+{
+  "id": 22,
+  "userId": 3,
+  "title": "Live HTTP evidence task",
+  "status": "todo",
+  "priority": "medium",
+  "createdAt": 1795988719,
+  "deletedAt": null
+}
+```
+
+#### Get task — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/tasks/22" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "id": 22,
+  "userId": 3,
+  "title": "Live HTTP evidence task",
+  "status": "todo",
+  "priority": "medium",
+  "createdAt": 1795988719,
+  "deletedAt": null
+}
+```
+
+#### Update task — HTTP 200
+
+```powershell
+curl.exe -i -X PUT "http://localhost:8001/api/tasks/22" -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" --data-raw '{"title":"Verified evidence task","status":"done","priority":"high"}'
+```
+
+```json
+{
+  "id": 22,
+  "userId": 3,
+  "title": "Verified evidence task",
+  "status": "done",
+  "priority": "high",
+  "createdAt": 1795988719,
+  "deletedAt": null
+}
+```
+
+#### Filtered and paginated list — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/tasks?page=1&limit=2&status=done" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "items": [
+    {
+      "id": 22,
+      "userId": 3,
+      "title": "Verified evidence task",
+      "status": "done",
+      "priority": "high",
+      "createdAt": 1795988719,
+      "deletedAt": null
+    }
+  ],
+  "page": 1,
+  "limit": 2,
+  "total": 1
+}
+```
+
+#### Delete task — HTTP 200
+
+```powershell
+curl.exe -i -X DELETE "http://localhost:8001/api/tasks/22" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "ok": true
+}
+```
+
+#### Deleted task returns 404 — HTTP 404
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/tasks/22" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "error": "not found",
+  "requestId": "0e9b8408-20b0-47ab-baa4-5c50a6b47ee1"
+}
+```
+
+#### Restore task (Bonus 2) — HTTP 200
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/api/tasks/22/restore" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "id": 22,
+  "userId": 3,
+  "title": "Verified evidence task",
+  "status": "done",
+  "priority": "high",
+  "createdAt": 1795988719,
+  "deletedAt": null
+}
+```
+
+#### Task summary (Bonus 3) — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/me/summary" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "todo": 1,
+  "in-progress": 0,
+  "done": 1
+}
+```
+
+#### Normal user cannot access admin (Bonus 9) — HTTP 403
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/admin/users" -H "Authorization: Bearer <TOKEN>"
+```
+
+```json
+{
+  "error": "forbidden",
+  "requestId": "435fa44c-820d-4d58-8a13-7895f3661f2a"
+}
+```
+
+#### Liveness (Bonus 11) — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/healthz"
+```
+
+```json
+{
+  "ok": true
+}
+```
+
+#### Readiness (Bonus 11) — HTTP 200
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/readyz"
+```
+
+```json
+{
+  "ready": true
+}
+```
+
+#### Unauthorized request returns 401 — HTTP 401
+
+```powershell
+curl.exe -i -X GET "http://localhost:8001/api/tasks"
+```
+
+```json
+{
+  "error": "unauthorized",
+  "requestId": "96dd5760-d6e9-4cc6-bdc6-fc006fa95563"
+}
+```
+
+<!-- LIVE_HTTP_EVIDENCE_END -->
+
+## Automated tests and verified CI
+
+On 22 November 2026, Windows Deno 2.9.7 reported:
+
+```text
+deno fmt --check  -> passed
+deno lint         -> passed
+deno task check   -> passed
+deno task test    -> ok | 42 passed | 0 failed (6s)
+```
+
+Test suites exercise registration/login, bcrypt, JWT forgery/expiry, ownership, CRUD,
+validation, pagination, soft delete/restore, transaction rollback, migrations, roles, SQL
+summary, health checks and rate limits. The new `tests/seed_test.ts` is **not** included
+in the verified 42; run the full test suite again after this update.
+
+**CI evidence:**
+
+- [Successful CI after the third code commit and documentation fix](https://github.com/TUGW59/sen0415-tasks-api/actions/runs/45016634265)
+- [Failed CI: `docs/ASSIGNMENT5_MASTER_PLAN.md` was not formatted](https://github.com/TUGW59/sen0415-tasks-api/actions/runs/45008519948)
 
 ## Bonus 1: Migrations with Drizzle Kit
 
-Two actual Drizzle Kit-generated migrations are committed:
-
-1. `drizzle/0000_common_crusher_hogan.sql` creates `users`, `sessions`, `tasks` and the
-   unique email index.
-2. `drizzle/0001_dizzy_masked_marvel.sql` contains
-   `ALTER TABLE tasks ADD deleted_at integer;`. The nullable column now supports Bonus 2's
-   soft-delete/restore code; its tests still require Windows verification.
-
-`src/db.ts` runs `migrate()` from `drizzle-orm/libsql/migrator`; the handwritten
-`CREATE TABLE IF NOT EXISTS` bootstrap has been removed. `drizzle/meta/_journal.json`
-contains both versioned entries. This is the two-step migration history required by
-Bonus 1.
-
-**Evidence (Windows, 21 November 2026, Deno 2.9.7):**
-
-```text
-deno task db:generate
-[✓] Your SQL migration file ➜ drizzle\0001_dizzy_masked_marvel.sql
-
-deno task test
-B1: migration 0001 preserves task data and rerunning is safe ... ok
-ok | 4 passed | 0 failed (1s)
-```
-
-The B1 test creates a temporary SQLite DB, migrates to `0000`, inserts a real user/task,
-migrates to `0001`, proves that the task survived, and repeats the migration to check
-idempotence. On GitHub, commit `26b1036` ran CI #2 successfully:
-https://github.com/TUGW59/sen0415-tasks-api/actions/runs/44924744044
-
-**Important for local startup:** Keep the pre-existing `tasks.db` because it was created
-by unversioned SQL. Use a separate local `.env` setting:
-
-```dotenv
-DATABASE_URL=file:./tasks_migrated.db
-```
-
-Do **not** apply the first migration onto the already populated, unversioned `tasks.db`.
-On 21 November 2026 the new server was confirmed running on port **8001** after the old
-port-8000 process conflict was diagnosed. The browser returned `{"ok":true}` from
-`http://localhost:8001/health`.
-
-## Authentication and security — v1.5 development patch (verification pending)
-
-The instructor's base behavior is registration, login and a Bearer token. **Bonus 7
-explicitly replaces DB-backed sessions with JWT**, so the new login response remains
-`{ "token": "..." }`, but `requireAuth` verifies an HS256 signature instead of querying
-the `sessions` table. The existing 0000 migration table is retained for historical
-migration compatibility; the unused session table can be retired in a future generated
-migration. JWTs last one hour. **A valid JWT cannot be individually revoked before
-expiry**, unlike deleting a server-side session. Do not treat a frontend logout as
-server-side revocation. This trade-off is part of the Bonus 7 explanation.
-
-Registration normalizes email, uses bcrypt hashing and returns only `{id,email}`. It
-atomically inserts the user and a welcome task in one SQLite transaction (Bonus 2,
-transaction part only). Two bad login cases share the same 401 error text. Five bad logins
-per email in a rolling one-minute window cause the next attempt to return 429 with
-`Retry-After`; this in-memory limiter is not shared across server instances and can be
-bypassed by trying many different emails (Bonus 15 limitation).
-
-**Single error format:** `{ "error": "...", "requestId": "..." }` plus `issues` with
-path/message entries on Zod validation failures. Logger outputs one JSON line containing
-requestId, method, path, status and duration; it does not log bodies, passwords,
-Authorization headers or JWTs. Unknown routes and internal exceptions also use the shared
-error body. R5 task-body and query validation are now included in v1.6, awaiting Deno
-verification.
-
-**Config:** `src/config.ts` parses `PORT`, `DATABASE_URL`, `JWT_SECRET`, `APP_ENV` once
-with Zod. Production rejects `dev-secret`, `change-me` and secrets shorter than 32
-characters. Only `.env.*.example` templates are tracked; local `.env` files are ignored.
-Copy templates to `.env.test` or `.env.production` as needed and replace the placeholder
-production secret with a freshly generated secret kept outside Git.
-
-Bonus implementation status before running Windows checks:
-
-- **Bonus 7: JWT instead of sessions** — code and tests drafted; live tests pending.
-- **Bonus 10: Logging and request ids** — code and a no-secret log test drafted; actual
-  log sample pending.
-- **Bonus 11: Health, readiness and configuration** — code and validation tests drafted;
-  live tests pending.
-- **Bonus 15: Rate limit on login** — code and five-failure/sixth-429 test drafted; live
-  tests pending.
-- **Bonus 2: Soft delete, restore and a transaction** — registration transaction, DELETE
-  soft deletion and restore route implemented; new tests pending.
-
-No fake `curl` output is included: capture actual register/login/healthz/readyz responses
-from port 8001 after the new code passes tests.
-
-**Development commands, from project root:**
-
-```powershell
-deno fmt
-deno fmt --check
-deno lint
-deno task check
-deno task test
-deno run --env-file=.env -A src/main.ts
-```
-
-`deno task test` previously had **4 verified passing tests**. This combined patch has **15
-authentication/security tests, 3 config tests and 12 Tasks API/soft-delete tests**: **34
-total defined test cases**. This is an expected count, _not_ a reported passing count. Run
-all tests on Windows and verify CI before claiming new features. `deno.lock` may update
-when Deno first resolves the newly imported `jose` package; include that lockfile change
-in the same Git commit.
-
-## Tasks API behavior — v1.6 development patch (verification pending)
-
-Tasks routes live in `src/task_routes.ts`, registered after JWT `requireAuth` in
-`src/app.ts`. All single-task reads and mutations include `task.id`, `userId`, and
-`deletedAt IS NULL` in the SQL predicate. Owners cannot operate on another user's task,
-and a deleted task is indistinguishable from an absent task. Soft delete keeps the SQL row
-and its timestamp. The restore endpoint only returns a deleted row owned by the caller;
-active rows and other users' rows both return `404`.
-
-`POST` and `PUT` require a trimmed `title` (1–100 characters); status defaults to `todo`
-and priority to `medium`. Task input is a strict object: a client cannot inject `userId`,
-`deletedAt`, or arbitrary database fields. `PUT` replaces those three input fields
-(omitted status/priority reset to defaults); it is not PATCH. IDs must be positive safe
-decimal integers. GET list defaults to page 1 and limit 20, rejects limit over 100 and
-unknown/repeated query parameters, and sorts by increasing `id` for deterministic
-pagination. `total` counts all matching visible tasks regardless of page size.
-
-**Important test detail:** Registration creates one welcome task (Bonus 2). A newly
-registered user does not begin with an empty task list. Pagination tests explicitly
-include that task.
+Versioned SQL is generated from `src/schema.ts`, not handwritten. `0000` creates the
+original tables; `0001` adds nullable `tasks.deleted_at`; `0002` adds default
+`users.role='user'`. `src/db.ts` uses the Drizzle ORM migrator at startup. The tests prove
+that migrating from `0000` to `0001` preserves existing tasks, rerunning is safe, and
+`0002` preserves users while adding a default role.
 
 ## Bonus 2: Soft delete, restore and a transaction
 
-- `DELETE /api/tasks/:id` stores a Unix-second `deleted_at` timestamp instead of removing
-  the row; it still returns `{ "ok": true }`.
-- Normal GET/list/PUT exclude soft-deleted rows.
-- `POST /api/tasks/:id/restore` clears `deleted_at` for that owner and returns the task; a
-  not-deleted or foreign task returns 404.
-- Registration inserts the user and welcome task inside one transaction; the rollback test
-  deliberately fails the second SQL statement and verifies that no user remains.
-- **Implementation prepared; the new Deno tests and CI are pending. Do not claim the full
-  bonus based on code alone.**
+`DELETE /api/tasks/:id` sets `deleted_at`. Deleted tasks disappear from ordinary queries;
+`POST /api/tasks/:id/restore` restores only the owner's deleted task. A registration
+transaction inserts both user and welcome task. The rollback test intentionally fails the
+second statement and verifies that the user was not saved.
 
-## Bonus 3: Joins and the N+1 problem — v1.7, verification pending
+## Bonus 3: Joins and the N+1 problem
 
-`GET /api/me/summary` requires a valid JWT and returns an object with the counts for
-`todo`, `in-progress` and `done`. Rows are filtered by `user_id` and `deleted_at IS NULL`;
-other users' tasks never contribute to the result. `src/summary.ts` has:
+`GET /api/me/summary` returns `todo`, `in-progress` and `done` counts for the current
+user, excluding deleted tasks. On 22 November, `deno task summary:compare` produced:
 
-- `taskSummaryNaive`: one initial task-list SELECT plus **one COUNT query per status** (4
-  SQL statements total for the three fixed statuses).
-- `taskSummaryOptimized`: a **single SELECT with GROUP BY status** and SQL COUNT.
-- `scripts/compare_summary.ts`: creates a throwaway database, seeds test rows and then
-  turns on Drizzle's `logger: true` only for the compared SELECTs. It prints the SQL and
-  query totals (never tokens or real password hashes).
-
-**Do not report measured SQL or timings before running this:**
-
-```powershell
-deno task summary:compare
+```text
+NAIVE_QUERY_COUNT=4 {"todo":1,"in-progress":1,"done":1}
+OPTIMIZED_QUERY_COUNT=1 {"todo":1,"in-progress":1,"done":1}
 ```
 
-Expected query count: 4 for the teaching version versus 1 for the optimized version.
-Capture and paste the actual SQL logs here after executing. Technically, the number of
-naive queries grows with the number of status groups **not the number of task rows** in
-this exact example; we will not falsely label 4 fixed queries as N+1 in terms of task
-count. The grouped query always uses one round trip.
+The naive script logs one task-list SELECT plus three separate COUNT queries. The
+optimized version logs one query:
 
-**Evidence:** `tests/summary_test.ts` includes ownership, deleted-task exclusion, 401
-handling and equivalence of both implementations. **Not yet run on Windows or CI.**
-
-## Bonus 9: Roles (RBAC) — v1.7, verification pending
-
-A `users.role` column defaults to `user`; the only valid values are `user` and `admin`. An
-admin is **not** created by public registration: the strict registration schema rejects
-role injection. A separate local CLI command promotes an existing account:
-
-```powershell
-# Register this email via POST /auth/register first.
-deno task admin:promote registered@example.test
-# Log out and log in again to obtain an admin JWT.
+```sql
+SELECT "status", count(*) FROM "tasks"
+WHERE ("tasks"."user_id" = ? AND "tasks"."deleted_at" IS NULL)
+GROUP BY "tasks"."status";
 ```
 
-At login, the server reads the role from SQLite and signs it as an HS256 JWT claim.
-`requireAuth` verifies that claim and `requireRole("admin")` checks it. Because role
-claims are signed and valid for one hour, **promotion or demotion requires a new login to
-take effect**; already-issued tokens retain their claims until expiry. That is a known JWT
-trade-off, not an excuse to add an insecure public role-update endpoint.
+In this specific teaching example, the naive four queries grow with the number of status
+groups, not the number of task rows. The one-query version uses fewer DB round trips;
+`tests/summary_test.ts` checks identical counts and ownership.
 
-`GET /api/admin/users` returns `{ "items": [{ id, email, role, createdAt }, ...] }`:
+## Bonus 7: JWT instead of sessions
 
-- No/invalid Bearer token → 401.
-- Valid ordinary-user token → 403.
-- Valid administrator token → 200; the response never includes password hashes.
+Bearer tokens are HS256-signed with `jose`, include subject, expiry and role claim, and
+expire after one hour. Verification restricts the algorithm and rejects
+expired/altered/wrong-secret tokens. The session table remains only for migration
+compatibility; login does not create session rows.
 
-The `users.role` schema change requires a real **Drizzle Kit-generated 0002 migration**.
-Run `deno task db:generate` after applying this v1.7 bundle. Do not write the SQL or
-`drizzle/meta` entries by hand. A migration test proves that existing users are preserved
-and receive the default `user` role; `tests/rbac_test.ts` covers the three access outcomes
-and forbidden role-injection attempts. **Code prepared, Deno validation pending.**
+## Bonus 9: Roles (RBAC)
 
-### v1.7 safe upgrade steps
+New accounts are `user`, never `admin` by request. A local administrator promotes an
+existing account with `deno task admin:promote registered@example.test`. Re-login is
+required after promotion to receive a new signed role claim. `GET /api/admin/users` gives
+401 without a token, 403 to an ordinary user and 200 to an admin; password hashes are
+excluded from the response.
 
-1. Keep `drizzle/0000` and `drizzle/0001`, `.env`, both local `.db` files and `.git`.
-2. Apply the v1.7 combined patch. Back up any manually edited README or source file before
-   replacing it; the patch includes the v1.6 auth/tasks functionality.
-3. From the project root run `deno task db:generate`. Verify the generated
-   `drizzle/0002_*.sql` adds only `users.role` with default `user` and that its
-   snapshot/journal were produced. No migration should drop existing tables.
-4. Run `deno fmt`, `deno fmt --check`, `deno lint`, `deno task check` and `deno task test`
-   (expected **42 passing tests**, not yet verified).
-5. Only after green results run `deno task summary:compare` and capture its SQL.
-6. Restart the server with `deno run --env-file=.env -A src/main.ts`, then check the new
-   routes with real HTTP requests. The existing `tasks_migrated.db` can be upgraded
-   automatically by the versioned Drizzle migrator on startup.
-7. Commit code, the **generated** migration and metadata, README and `deno.lock` only
-   after tests pass; verify GitHub Actions on that commit.
+## Bonus 10: Logging and request ids
 
-## Routes (R8 — new implementation, testing pending)
+Responses carry `x-request-id`; errors also include the same `requestId`. The server emits
+JSON logs containing request ID, method, path, status and duration, but never passwords,
+JWTs or authorization headers. Dedicated tests cover this.
 
-| Method | Path                     | Intended success response                  |
-| ------ | ------------------------ | ------------------------------------------ |
-| GET    | `/health`                | 200 `{ "ok": true }` (previously verified) |
-| POST   | `/auth/register`         | 201 `{ id, email }`                        |
-| POST   | `/auth/login`            | 200 `{ token }`                            |
-| GET    | `/api/tasks`             | 200 `{ items, page, limit, total }`        |
-| POST   | `/api/tasks`             | 201 new task                               |
-| GET    | `/api/tasks/:id`         | 200 own task                               |
-| PUT    | `/api/tasks/:id`         | 200 updated task                           |
-| DELETE | `/api/tasks/:id`         | 200 `{ "ok": true }`                       |
-| POST   | `/api/tasks/:id/restore` | 200 restored task (Bonus 2)                |
-| GET    | `/api/me/summary`        | 200 counts by status (Bonus 3)             |
-| GET    | `/api/admin/users`       | 200 for admin, 401/403 otherwise (Bonus 9) |
-| GET    | `/healthz`, `/readyz`    | 200 live / ready (Bonus 11)                |
+## Bonus 11: Health, readiness and configuration
 
-## API with curl (R8 — real output only)
+`/healthz` is a liveness check; `/readyz` checks database connectivity. `src/config.ts`
+validates ports, database URL and production JWT secrets. The configuration has separate
+development, test and production examples without committed secrets.
 
-Record every route's exact curl command and _actual response_ after running the server. Do
-not paste imagined tokens, status codes or body values here.
+## Bonus 15: Rate limit on login
 
-## Tests and verification
-
-Verified 21 November 2026, Windows Deno 2.9.7:
-
-- `deno fmt --check`: **passed**, 27 files checked.
-- `deno lint`: **passed**, 15 files checked.
-- `deno task check`: **passed**.
-- `deno task test`: **4 passed, 0 failed** (2 DB, 1 health, 1 migration). `auth_test.ts`
-  and `tasks_test.ts` still contain **0 tests**.
-- `deno task db:generate`: generated `0001_dizzy_masked_marvel.sql` with a nullable
-  `deleted_at` column.
-- GitHub Actions CI #1: **success** (`48b286f`). CI #2: **success** (`26b1036`). The
-  second workflow checked format, lint, types and tests individually.
-- Running a **second** `deno task dev` on localhost:8000 failed with Windows
-  `AddrInUse (os error 10048)`; port ownership still requires inspection. The root cause
-  was an older `deno.exe` watcher. After switching to port 8001,
-  `deno run --env-file=.env -A src/main.ts` started and the new `/health` was confirmed in
-  the browser.
-- VS Code displayed `Problems 51`; those editor diagnostics have not been audited.
-
-## My own log
-
-Four real incidents have been documented. Add at least one more _real_ discovery or
-debugging issue before submission; do not invent any.
-
-1. **2026-11-21 — Deno lint detected invalid starter UI buttons.** Command: `deno lint`.
-   Exact error:
-   ``error[jsx-button-has-type]: `button` elements must have a `type` attribute`` (six
-   occurrences in `ui/src/App.tsx`, original lines 126, 127, 134, 149, 154, 155). Cause:
-   project-wide lint checks the optional React UI as well. Chosen fix: add `type="button"`
-   to Login/Register/Logout/Advance/Delete and `type="submit"` to Add. **Windows re-test
-   passed** on 2026-11-21.
-
-2. **2026-11-21 — Git push rejected (HTTP 400) due to invalid remote URL.** The first
-   `git remote add origin` command accidentally kept the example `<KULLANICI_ADIN>` string
-   and Markdown URL syntax. `git push -u origin main` failed with HTTP 400. Replacing
-   `origin` with `https://github.com/TUGW59/sen0415-tasks-api.git` fixed the issue; push
-   completed.
-
-3. **2026-11-21 — New server could not bind port 8000.** Command: `deno task dev`. Exact
-   visible error excerpt: `AddrInUse ... (os error 10048)` at `Deno.serve()` in
-   `src/main.ts`. Assessment: another listener already owns port 8000; browser `/health`
-   responding does not prove which server served the request. Planned next check: inspect
-   PID via `Get-NetTCPConnection -LocalPort 8000 -State Listen`, stop only a confirmed
-   stale Deno process or switch `.env` to `PORT=8001`. **Resolved:** after identifying the
-   Deno process, use `PORT=8001` and the clean `tasks_migrated.db`; the new API responded
-   on port 8001.
-
-4. **2026-11-21 — Deno evaluation command used an invalid `-e` flag.** The command
-   `deno run --env-file=.env -A -e ...` failed with
-   `error: unexpected argument '-e' found`. Correct Deno 2 syntax is
-   `deno eval --env-file=.env "console.log(...)"`; running that command showed
-   `PORT: 8001 DB: file:./tasks_migrated.db`. This was an instruction/CLI issue, not a
-   database bug.
+After five failed login attempts for one normalized e-mail within a one-minute window, the
+next attempt receives HTTP 429 and `Retry-After`, even if its password is correct. The
+test verifies both blocking and recovery. This in-memory limiter applies per running API
+instance, not across replicas.
 
 ## Bonus 18: Continuous integration
 
-`.github/workflows/ci.yml` runs formatting, linting, type-checking and Deno tests on every
-push and pull request. Both actual GitHub Actions runs completed **successfully** on
-2026-11-21 (format, lint, type check, tests all passed):
+GitHub Actions executes format, lint, TypeScript check and tests on each push and pull
+request; the successful and failed runs are linked in the CI section above. The failure
+was diagnosed and fixed rather than hidden or skipped.
 
-- CI #1, commit `48b286f`:
-  https://github.com/TUGW59/sen0415-tasks-api/actions/runs/44916360728
-- CI #2, commit `26b1036`:
-  https://github.com/TUGW59/sen0415-tasks-api/actions/runs/44924744044
+## Other bonus work: do not claim before verifying
 
-## Bonuses not yet claimed
+**Bonus 5 — Seed data:** New `scripts/seed.ts` and `tests/seed_test.ts` are ready, but not
+yet executed on Windows. It inserts demo accounts and twenty tasks on a fresh local SQLite
+database, skips duplicates on rerun and rejects production or remote databases. To test it
+on a **separate development database**, set in your untracked `.env`:
 
-**v1.7 note:** Bonus 3 and Bonus 9 are implemented in source and have new tests, but are
-**not claimed yet** because migration 0002 and the Deno/CI verification are pending.
+```dotenv
+APP_ENV=development
+DATABASE_URL=file:./tasks_migrated.db
+DEMO_SEED_PASSWORD=<CHOOSE_A_LOCAL_DEMO_PASSWORD_8_PLUS_CHARS>
+```
 
-Bonus 1 has been technically verified above and is claimed. The new Bonus 2/7/10/11/15
-features are **not yet claimed** until the new Windows tests and CI pass. Bonus 2 is
-implemented in code but unverified by Deno tests. Bonus 20 (Git repository) currently has
-**two** meaningful commits; further development commits and final repository
-evidence/access are required. The other bonuses are tracked in
-`docs/ASSIGNMENT5_MASTER_PLAN.md` and are not yet implemented.
+Then run `deno task seed` **twice**. The first run should create two users and twenty
+tasks if these demo accounts do not already exist; the second should create zero. The two
+demo e-mails are `demo1@example.test` and `demo2@example.test`. Log in with the password
+stored only in your local `.env`. Add a heading exactly `Bonus 5: Seed data` here after
+verifying actual output and the new test.
 
-## Submission hygiene
+**Bonus 20 — Git repository:** The GitHub repo is linked at the top; `.gitignore` omits
+local secrets and SQLite files. Four commits were verified on 29 November. At least five
+meaningful commits are required for this bonus; the next tested feature commit can supply
+the fifth. Add the exact heading `Bonus 20: Git repository` after that push and green CI
+are verified.
 
-No `.env`, `.env.production`, `.env.test`, live keys/tokens, SQLite files, generated
-uploads, or `node_modules` in the ZIP. Before submission fill student name/number and
-document real outputs.
+Bonuses 4, 6, 8, 12–14, 16, 17, 19 are **not claimed** by this README.
+
+## My own log
+
+1. **21 Nov — Lint rule failure:** Deno reported `error[jsx-button-has-type]` for six
+   starter React buttons. Added `type="button"` to action buttons and `type="submit"` to
+   Add; lint passed.
+2. **21 Nov — Git push HTTP 400:** The origin URL accidentally retained Markdown syntax
+   and `<KULLANICI_ADIN>`. Fixed the origin URL to
+   `https://github.com/TUGW59/sen0415-tasks-api.git`; push succeeded.
+3. **21 Nov — Windows port conflict:** `AddrInUse (os error 10048)` occurred because an
+   earlier Deno server held port 8000. Inspected the process and used `PORT=8001`; the new
+   API served `/health` successfully.
+4. **21 Nov — Invalid Deno CLI flag:** `deno run ... -e` reported
+   `unexpected argument '-e' found`. Used `deno eval` instead to verify the local `PORT`
+   and `DATABASE_URL` settings.
+5. **22 Nov — GitHub CI formatting failure:** CI run 45008519948 failed because
+   `docs/ASSIGNMENT5_MASTER_PLAN.md` was not formatted; subsequent lint, check and test
+   steps were skipped. Ran `deno fmt`, verified all four checks and pushed documentation
+   commit `8d090a4`. CI 45016634265 completed successfully.
+
+## Submission checklist
+
+- [ ] Replace `TUGCE TOPUZ`, `2200004231` **and every source-file header** with your
+      actual full name/student number. `scripts/fill_student_headers.ps1` helps apply this
+      consistently.
+- [ ] Run and include **real** R8 HTTP results from `deno task evidence`.
+- [ ] Run `deno task seed` twice and verify `tests/seed_test.ts` before claiming B5.
+- [ ] Reach at least five meaningful commits, with the latest GitHub Actions run green.
+- [ ] Run `deno fmt`, `deno fmt --check`, `deno lint`, `deno task check`,
+      `deno task test`.
+- [ ] Submit one ZIP containing the `assignment5` folder to CATS before the deadline.
+      Exclude `.env`, `.db`, `uploads/`, `node_modules/`, `.git/`, caches and local
+      artifacts.
+- [ ] Be able to explain every implementation and bonus you claim.

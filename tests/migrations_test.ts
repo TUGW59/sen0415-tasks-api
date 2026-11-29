@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { assert, assertEquals } from "@std/assert";
 import { eq } from "drizzle-orm";
 import { createDb, migrate } from "../src/db.ts";

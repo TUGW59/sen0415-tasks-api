@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 // Read and validate configuration once at boot; avoid scattered Deno.env.get calls.
 import { z } from "zod";
 

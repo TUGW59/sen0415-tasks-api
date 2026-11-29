@@ -1,3 +1,4 @@
+// TUGCE TOPUZ - 2200004231
 import type { Role } from "./auth.ts";
 // STUDENT NAME, STUDENT NUMBER
 // Shared Hono environment and the single Zod error shape.

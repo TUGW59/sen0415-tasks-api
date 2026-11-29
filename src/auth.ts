@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 // B7: JWT authentication; B9: signed, least-privilege role claims.
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";

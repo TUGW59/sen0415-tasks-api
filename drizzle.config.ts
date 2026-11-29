@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { defineConfig } from "drizzle-kit";
 
 // Drizzle Kit reads the canonical table definitions in src/schema.ts.

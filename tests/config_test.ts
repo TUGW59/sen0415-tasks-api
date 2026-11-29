@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { assertEquals, assertThrows } from "@std/assert";
 import { loadConfig } from "../src/config.ts";
 

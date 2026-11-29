@@ -1,3 +1,4 @@
+// TUGCE TOPUZ - 2200004231
 // B3: a one-query grouped summary, plus a deliberately inefficient demonstrator.
 import { and, count, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db.ts";

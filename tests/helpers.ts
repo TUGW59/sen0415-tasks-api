@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { type AppOptions, createApp } from "../src/app.ts";
 import { createDb, migrate } from "../src/db.ts";
 

@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// TUGCE TOPUZ - 2200004231
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { z } from "zod";

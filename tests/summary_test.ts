@@ -1,3 +1,4 @@
+// TUGCE TOPUZ - 2200004231
 // B3: grouped SQL counts, ownership, soft-delete and naive-vs-optimized comparison.
 import { assertEquals } from "@std/assert";
 import { eq } from "drizzle-orm";
