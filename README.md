@@ -4,10 +4,10 @@
 
 **Repository:** https://github.com/TUGW59/sen0415-tasks-api
 
-> As of 29 November 2026, the most recent **verified** state is 42/42 Deno tests and a
-> successful GitHub CI run on commit `8d090a4` (22 November). The new Bonus 5 seed code
-> and live HTTP evidence tool in this update still need local verification. This README
-> deliberately distinguishes verified features from pending ones.
+> **Verified on 30 November 2026: 44/44 local tests passed.** Deno format, lint and
+> type-check passed; seed created two demo users and 20 tasks exactly once; 16 real HTTP
+> responses were captured with passwords and JWTs redacted. Commit `f5186ec` has five
+> repository commits in its history, and GitHub Actions CI passed on that commit.
 
 ## Run the project
 
@@ -334,24 +334,26 @@ curl.exe -i -X GET "http://localhost:8001/api/tasks"
 
 ## Automated tests and verified CI
 
-On 22 November 2026, Windows Deno 2.9.7 reported:
+**Local evidence (30 November 2026, Windows / Deno 2.9.7):**
 
 ```text
-deno fmt --check  -> passed
-deno lint         -> passed
+deno fmt --check  -> passed (44 files)
+deno lint         -> passed (28 files)
 deno task check   -> passed
-deno task test    -> ok | 42 passed | 0 failed (6s)
+deno task test    -> ok | 44 passed | 0 failed
 ```
 
-Test suites exercise registration/login, bcrypt, JWT forgery/expiry, ownership, CRUD,
-validation, pagination, soft delete/restore, transaction rollback, migrations, roles, SQL
-summary, health checks and rate limits. The new `tests/seed_test.ts` is **not** included
-in the verified 42; run the full test suite again after this update.
+The 44 tests cover authentication, JWT, owner isolation, CRUD, pagination, validation,
+soft delete and restore, DB migrations, role permissions, SQL summary, health checks, rate
+limiting, transaction rollback, and the two new seed tests.
 
-**CI evidence:**
+**GitHub Actions CI (verified):** The fifth commit `f5186ec` ran the repository's format,
+lint, TypeScript and test workflow successfully:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46314786796
 
-- [Successful CI after the third code commit and documentation fix](https://github.com/TUGW59/sen0415-tasks-api/actions/runs/45016634265)
-- [Failed CI: `docs/ASSIGNMENT5_MASTER_PLAN.md` was not formatted](https://github.com/TUGW59/sen0415-tasks-api/actions/runs/45008519948)
+An earlier CI run failed because a Markdown file was not formatted; the failure was
+corrected and is retained in the development log:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/45008519948
 
 ## Bonus 1: Migrations with Drizzle Kit
 
@@ -431,32 +433,38 @@ GitHub Actions executes format, lint, TypeScript check and tests on each push an
 request; the successful and failed runs are linked in the CI section above. The failure
 was diagnosed and fixed rather than hidden or skipped.
 
-## Other bonus work: do not claim before verifying
+## Bonus 5: Seed data
 
-**Bonus 5 — Seed data:** New `scripts/seed.ts` and `tests/seed_test.ts` are ready, but not
-yet executed on Windows. It inserts demo accounts and twenty tasks on a fresh local SQLite
-database, skips duplicates on rerun and rejects production or remote databases. To test it
-on a **separate development database**, set in your untracked `.env`:
+Verified on 30 November 2026 against a local development SQLite database:
 
-```dotenv
-APP_ENV=development
-DATABASE_URL=file:./tasks_migrated.db
-DEMO_SEED_PASSWORD=<CHOOSE_A_LOCAL_DEMO_PASSWORD_8_PLUS_CHARS>
+```text
+deno task seed
+Seed completed: 2 users, 20 tasks created.
+
+deno task seed
+Seed completed: 0 users, 0 tasks created.
 ```
 
-Then run `deno task seed` **twice**. The first run should create two users and twenty
-tasks if these demo accounts do not already exist; the second should create zero. The two
-demo e-mails are `demo1@example.test` and `demo2@example.test`. Log in with the password
-stored only in your local `.env`. Add a heading exactly `Bonus 5: Seed data` here after
-verifying actual output and the new test.
+`tests/seed_test.ts` passed both tests: insert exactly once, and reject production or
+remote database URLs. Demo accounts are `demo1@example.test` and `demo2@example.test`. The
+password is stored only in the untracked local `.env` file; it is not included here.
 
-**Bonus 20 — Git repository:** The GitHub repo is linked at the top; `.gitignore` omits
-local secrets and SQLite files. Four commits were verified on 29 November. At least five
-meaningful commits are required for this bonus; the next tested feature commit can supply
-the fifth. Add the exact heading `Bonus 20: Git repository` after that push and green CI
-are verified.
+## Bonus 20: Git repository
 
-Bonuses 4, 6, 8, 12–14, 16, 17, 19 are **not claimed** by this README.
+Repository: https://github.com/TUGW59/sen0415-tasks-api
+
+Five commits exist through `f5186ec`, including project initialization, Drizzle
+migrations, authentication and Tasks API, CI/documentation correction, and seed plus HTTP
+evidence. The latest CI run completed successfully:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46314786796
+
+`.gitignore` excludes `.env`, SQLite files and generated dependencies.
+
+## Other bonuses not claimed
+
+Bonuses 4, 6, 8, 12â€“14, 16, 17 and 19 have not been implemented or verified. Do not
+claim them as completed. Bonus 1, 2, 3, 5, 7, 9, 10, 11, 15, 18 and 20 are documented
+above with implementation and verification evidence.
 
 ## My own log
 
@@ -479,15 +487,12 @@ Bonuses 4, 6, 8, 12–14, 16, 17, 19 are **not claimed** by this README.
 
 ## Submission checklist
 
-- [ ] Replace `TUGCE TOPUZ`, `2200004231` **and every source-file header** with your
-      actual full name/student number. `scripts/fill_student_headers.ps1` helps apply this
-      consistently.
-- [ ] Run and include **real** R8 HTTP results from `deno task evidence`.
-- [ ] Run `deno task seed` twice and verify `tests/seed_test.ts` before claiming B5.
-- [ ] Reach at least five meaningful commits, with the latest GitHub Actions run green.
-- [ ] Run `deno fmt`, `deno fmt --check`, `deno lint`, `deno task check`,
-      `deno task test`.
-- [ ] Submit one ZIP containing the `assignment5` folder to CATS before the deadline.
-      Exclude `.env`, `.db`, `uploads/`, `node_modules/`, `.git/`, caches and local
-      artifacts.
-- [ ] Be able to explain every implementation and bonus you claim.
+- [x] Attribution added to README and 32 source files.
+- [x] 16 real HTTP response bodies recorded in README; passwords and JWTs redacted.
+- [x] Seed runs twice without duplicate demo records and has two passing tests.
+- [x] Five commits pushed to GitHub, latest CI successful (`f5186ec`).
+- [x] `deno fmt --check`, `deno lint`, `deno task check` and `deno task test` passed.
+- [x] Submission ZIP built by `scripts/package_submission.ps1`.
+- [ ] Inspect the ZIP for secrets, local databases and correct project structure.
+- [ ] Upload the final ZIP to CATS before the deadline and confirm its submitted status.
+- [ ] Be ready to explain the API and only the bonuses implemented above.

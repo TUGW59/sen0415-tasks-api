@@ -2731,3 +2731,16 @@ edilmedi.
   tarih 30 Kasım 2026 23:55.
 
 **Yeni testler doğrulanana kadar durumları 'kodlandı; test bekliyor' kalır.**
+
+## 2026-11-30 - Assignment 5 final verification
+
+- Recovery clone: `C:\Users\EXCALIBUR\SEN0415-Recovery\assignment5`.
+- Windows Deno fmt, lint and check passed; 44/44 tests passed.
+- Seed verification: 2 demo users / 20 tasks on first run; 0 new records on second run.
+- HTTP evidence: 16 live requests and responses captured; credentials redacted in README.
+- Student attribution updated in 32 source files and README.
+- Fifth commit `f5186ec` pushed successfully; GitHub CI run 46314786796 succeeded.
+- Local package created as `assignment5_submission.zip`; actual archive inspection and
+  CATS submission still pending.
+- Previous README finalizer v1.8.1 could not match an outdated sentence and made no
+  changes; the section-based v1.8.2 script fixes this documentation-only issue.
