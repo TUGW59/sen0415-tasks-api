@@ -1,5 +1,5 @@
 // TUGCE TOPUZ - 2200004231
-// B7: JWT authentication; B9: signed, least-privilege role claims.
+// JWT'nin imzası ve süresi doğrulanır; kullanıcının rolü de imzalı token'da taşınır.
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
 import type { MiddlewareHandler } from "hono";
@@ -11,7 +11,7 @@ export type AuthClaims = { userId: number; role: Role };
 export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
 export const checkPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
 
-/** Role comes ONLY from the database at login, never from request JSON. */
+/** Rol bilgisi istekten değil, giriş sırasında veritabanından alınır. */
 export function signToken(
   userId: number,
   jwtSecret: string,
@@ -26,7 +26,7 @@ export function signToken(
     .sign(new TextEncoder().encode(jwtSecret));
 }
 
-/** One-hour, HS256-only tokens. Role must be one of the two supported values. */
+/** Süresi dolmuş, imzası geçersiz veya beklenmeyen algoritmalı token'ı reddederiz. */
 export async function verifyClaims(
   token: string,
   jwtSecret: string,
@@ -49,7 +49,7 @@ export async function verifyClaims(
   }
 }
 
-/** Retain the earlier public verifier for v1.6 tests and callers. */
+/** Eski çağıran kodlarla uyum için yalnızca kullanıcı kimliğini döndürür. */
 export async function verifyToken(
   token: string,
   jwtSecret: string,
@@ -71,7 +71,7 @@ export function requireAuth(jwtSecret: string): MiddlewareHandler<AppEnv> {
   };
 }
 
-/** B9: requireAuth must run first; unauthorized = 401, insufficient role = 403. */
+/** Önce kimlik doğrulanır (401); gerekli rol yoksa 403 döneriz. */
 export function requireRole(...roles: Role[]): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const role = c.get("role");

@@ -2,7 +2,7 @@
 import { check, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
-// Worked example: the users table.
+// Kullanıcı rolünü veritabanında tutuyoruz; istemcinin gönderdiği role güvenmiyoruz.
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
@@ -13,7 +13,8 @@ export const users = sqliteTable("users", {
   createdAt: integer("created_at").notNull().default(sql`(strftime('%s','now'))`),
 });
 
-// The sessions table is given: a login makes a row, a token finds it.
+// Eski migration'larla uyum için sessions tablosu duruyor.
+// Girişte artık session oluşturmak yerine imzalı JWT kullanıyoruz.
 export const sessions = sqliteTable("sessions", {
   token: text("token").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id),
@@ -33,7 +34,7 @@ export const tasks = sqliteTable(
     priority: text("priority", { enum: ["low", "medium", "high"] })
       .notNull().default("medium"),
     createdAt: integer("created_at").notNull().default(sql`(strftime('%s','now'))`),
-    // Prepared for Bonus 2: nullable, so old tasks stay valid during migration.
+    // deletedAt boş olabilir; böylece eski görevler migration sonrası da geçerli kalır.
     deletedAt: integer("deleted_at"),
   },
   (table) => [

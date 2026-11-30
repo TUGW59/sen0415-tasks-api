@@ -1,10 +1,9 @@
 // TUGCE TOPUZ - 2200004231
 import type { Role } from "./auth.ts";
-// STUDENT NAME, STUDENT NUMBER
-// Shared Hono environment and the single Zod error shape.
 import type { Context } from "hono";
 import type { z } from "zod";
 
+// Doğrulanmış kullanıcı bilgisi ve istek kimliği Hono bağlamında taşınır.
 export type AppEnv = {
   Variables: {
     requestId: string;
@@ -13,6 +12,7 @@ export type AppEnv = {
   };
 };
 
+// Zod hatalarını bütün endpoint'lerde aynı JSON biçiminde döndürürüz.
 export function validationError(c: Context<AppEnv>, issues: z.ZodIssue[]) {
   return c.json({
     error: "validation failed",

@@ -1,6 +1,5 @@
 // TUGCE TOPUZ - 2200004231
-// Required Tasks API (R4/R5/R6) and soft-delete/restore (Bonus 2).
-// Every single-row SQL operation is scoped to the authenticated owner.
+// Görev sahibi her SQL işleminde kontrol edilir; istemcinin gönderdiği userId'ye güvenmeyiz.
 import type { Hono } from "hono";
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -30,12 +29,13 @@ function taskId(value: string): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
+// Başkasına ait veya silinmiş bir görevin kimliği bilinse bile erişim verilmez.
 function activeOwnTask(id: number, userId: number) {
   return and(eq(tasks.id, id), eq(tasks.userId, userId), isNull(tasks.deletedAt));
 }
 
 export function registerTaskRoutes(app: Hono<AppEnv>, connection: Db) {
-  // Register this module after requireAuth: all routes here are protected.
+  // Bu rotalar kimlik doğrulama middleware'inden sonra tanımlanır.
   app.get("/api/tasks", async (c) => {
     const params = new URL(c.req.url).searchParams;
     const names = [...params.keys()];
@@ -56,7 +56,7 @@ export function registerTaskRoutes(app: Hono<AppEnv>, connection: Db) {
       isNull(tasks.deletedAt),
       status === undefined ? undefined : eq(tasks.status, status),
     );
-    // Count ALL matching records, not only the current page.
+    // total yalnızca mevcut sayfayı değil, filtreye uyan bütün görevleri sayar.
     const [row] = await connection.db.select({ total: sql<number>`count(*)` })
       .from(tasks).where(condition);
     const items = await connection.db.select().from(tasks).where(condition)
@@ -115,8 +115,8 @@ export function registerTaskRoutes(app: Hono<AppEnv>, connection: Db) {
       : c.json({ error: "not found", requestId: c.get("requestId") }, 404);
   });
 
-  // Bonus 2: a deleted task can be restored only by its owner.
-  // It cannot be restored twice without first being deleted again.
+  // Geri yükleme için hem görev sahipliği hem de silinmiş olma şartı aranır.
+  // Zaten aktif olan bir görevi ikinci kez geri yüklemeyiz.
   app.post("/api/tasks/:id/restore", async (c) => {
     const id = taskId(c.req.param("id"));
     if (id === null) {

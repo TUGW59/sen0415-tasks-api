@@ -1,5 +1,5 @@
 // TUGCE TOPUZ - 2200004231
-// Bonus 5: reproducible and idempotent seed data for a local SQLite development DB.
+// Demo veri ekleme işlemini tekrarlamak mevcut kullanıcı ve görevleri çoğaltmamalı.
 import { count, eq } from "drizzle-orm";
 import { hashPassword } from "../src/auth.ts";
 import { loadConfig } from "../src/config.ts";
@@ -10,7 +10,7 @@ export const DEMO_EMAILS = ["demo1@example.test", "demo2@example.test"] as const
 const STATUSES = ["todo", "in-progress", "done"] as const;
 const PRIORITIES = ["low", "medium", "high"] as const;
 
-/** Never seed production or a remotely hosted database. */
+/** Yanlışlıkla üretim veya uzak veritabanına demo verisi yazılmasını engeller. */
 export function assertSafeSeedTarget(appEnv: string, databaseUrl: string): void {
   if (appEnv === "production") throw new Error("Seed refused: APP_ENV=production");
   if (!databaseUrl.startsWith("file:")) {
@@ -18,7 +18,7 @@ export function assertSafeSeedTarget(appEnv: string, databaseUrl: string): void 
   }
 }
 
-/** Insert two demo users and ten tasks per user. Existing tasks are never overwritten. */
+/** İki kullanıcıya onar demo görev ekler, mevcut görevleri değiştirmez. */
 export async function seedDemoData(connection: Db, demoPassword: string): Promise<{
   usersCreated: number;
   tasksCreated: number;
@@ -46,7 +46,7 @@ export async function seedDemoData(connection: Db, demoPassword: string): Promis
 
     const [row] = await connection.db.select({ total: count() }).from(tasks)
       .where(eq(tasks.userId, user.id));
-    // Skip users with ANY tasks, including soft-deleted ones: no duplicates on rerun.
+    // Silinen görevler de sayılır; tekrar çalıştırmak yeni kopyalar oluşturmamalı.
     if (Number(row?.total ?? 0) !== 0) continue;
 
     const entries = Array.from({ length: 10 }, (_, taskIndex) => ({
@@ -62,7 +62,7 @@ export async function seedDemoData(connection: Db, demoPassword: string): Promis
 }
 
 if (import.meta.main) {
-  // Configuration and target checks happen BEFORE opening or migrating the database.
+  // Bağlantı kurmadan önce hedef veritabanının güvenli olduğunu doğrularız.
   const config = loadConfig(Deno.env.toObject());
   assertSafeSeedTarget(config.APP_ENV, config.DATABASE_URL);
   const password = Deno.env.get("DEMO_SEED_PASSWORD") ?? "";

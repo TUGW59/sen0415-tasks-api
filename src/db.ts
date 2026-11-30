@@ -6,7 +6,7 @@ import * as schema from "./schema.ts";
 
 export type Db = ReturnType<typeof createDb>;
 
-/** Open a database. Tests use a separate temporary SQLite file. */
+/** Testler, gerçek görevleri etkilememek için ayrı bir SQLite dosyası kullanır. */
 export function createDb(url: string, options: { logger?: boolean } = {}) {
   const client = createClient({ url });
   const db = drizzle(client, { schema, logger: options.logger ?? false });
@@ -14,9 +14,9 @@ export function createDb(url: string, options: { logger?: boolean } = {}) {
 }
 
 /**
- * Apply versioned, Drizzle Kit-generated SQL, not handwritten CREATE TABLEs.
- * A fresh DB is required when switching from the starter's unversioned SQL.
- * The optional folder allows a test to apply only migration 0000 first.
+ * Migration'ları sırayla uygular; şema değişiklikleri sürümlü kalır.
+ * Eski sürümsüz başlangıç veritabanından geçerken yeni bir DB gerekir.
+ * Testlerde gerekirse yalnızca ilk migration'ı çalıştırabiliriz.
  */
 export async function migrate(
   { db }: Db,

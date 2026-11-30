@@ -1,5 +1,5 @@
 // TUGCE TOPUZ - 2200004231
-// B3: a one-query grouped summary, plus a deliberately inefficient demonstrator.
+// Aynı görevi tek sorguyla ve dört sorguluk öğretici yöntemle karşılaştırıyoruz.
 import { and, count, eq, isNull } from "drizzle-orm";
 import type { Db } from "./db.ts";
 import { tasks } from "./schema.ts";
@@ -8,7 +8,7 @@ export const STATUSES = ["todo", "in-progress", "done"] as const;
 export type TaskSummary = Record<(typeof STATUSES)[number], number>;
 const emptySummary = (): TaskSummary => ({ "todo": 0, "in-progress": 0, done: 0 });
 
-/** Exactly one SELECT ... GROUP BY, independent of the number of tasks. */
+/** GROUP BY ile bütün durumların sayısını tek SQL sorgusunda buluruz. */
 export async function taskSummaryOptimized(
   db: Db["db"],
   userId: number,
@@ -21,7 +21,7 @@ export async function taskSummaryOptimized(
   return result;
 }
 
-/** Teaching comparison: one list query + one COUNT per status = four SQL statements. */
+/** Bu örnekte sorgu sayısı sabit dörttür; klasik N+1 döngüsü değildir. */
 export async function taskSummaryNaive(
   db: Db["db"],
   userId: number,
