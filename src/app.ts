@@ -21,15 +21,15 @@ export type AppOptions = {
   now?: () => number;
 };
 
-/** All mutable per-app state (such as login failures) is local to this instance. */
+/** Hatalı giriş sayacı yalnızca bu sunucu örneğinde tutulur. */
 export function createApp(connection: Db, options: AppOptions = {}) {
   const app = new Hono<AppEnv>();
   const jwtSecret = options.jwtSecret ?? "dev-secret";
   const now = options.now ?? Date.now;
   const failures = new Map<string, { count: number; resetAt: number }>();
 
-  // Bonus 10: one request id in response, errors, and one JSON log line.
-  // Never log bodies, Authorization headers, tokens, or passwords.
+  // İstek kimliğiyle yanıtı ilgili sunucu loguyla eşleştirebiliriz.
+  // Parola ve JWT sızmasın diye yalnızca istek bilgilerini kaydediyoruz.
   app.use("*", async (c, next) => {
     const requestId = crypto.randomUUID();
     c.set("requestId", requestId);
@@ -80,7 +80,7 @@ export function createApp(connection: Db, options: AppOptions = {}) {
 
     const passwordHash = await hashPassword(password);
     try {
-      // Bonus 2, transaction portion: both user and welcome task are atomic.
+      // Kullanıcı ve ilk görev birlikte kaydolur; biri hata verirse ikisi de geri alınır.
       const registered = await connection.db.transaction(async (tx) => {
         const [user] = await tx.insert(users).values({ email, passwordHash }).returning({
           id: users.id,
@@ -94,7 +94,7 @@ export function createApp(connection: Db, options: AppOptions = {}) {
       });
       return c.json(registered, 201);
     } catch (error) {
-      // Race-safe duplicate handling: two simultaneous registrations can pass precheck.
+      // Eşzamanlı iki kayıt ön kontrolden geçebilir; UNIQUE kısıtı tekrarı engeller.
       const message = error instanceof Error ? error.message : "";
       if (
         /UNIQUE constraint failed.*users\.email|SQLITE_CONSTRAINT_UNIQUE/i.test(message)
@@ -143,19 +143,19 @@ export function createApp(connection: Db, options: AppOptions = {}) {
   });
 
   app.use("/api/*", requireAuth(jwtSecret));
-  // R4/R5/R6 + Bonus 2: protected task routes and soft-deletion restoration.
+  // Görev rotaları, JWT doğrulamasından sonra devreye girer.
   registerTaskRoutes(app, connection);
-  // B3: grouped task counts, scoped to user and excluding soft-deleted tasks.
+  // Özet yalnızca oturum açan kullanıcının silinmemiş görevlerini sayar.
   app.get("/api/me/summary", async (c) => {
     const summary = await taskSummaryOptimized(connection.db, c.get("userId"));
     return c.json(summary);
   });
-  // B9: never return password hashes to admin clients.
+  // Admin yanıtında bile parola özetlerini paylaşmıyoruz.
   registerAdminRoutes(app, connection);
   app.notFound((c) => c.json({ error: "not found", requestId: c.get("requestId") }, 404));
   app.onError((_error, c) => {
-    // Do not expose exception stack traces, SQL or credentials in API responses.
-    // Log only a generic event; SQL driver exceptions can contain credential data.
+    // SQL hatası veya stack trace istemciye aktarılmaz; gizli bilgi içerebilir.
+    // Logda yalnızca olay türünü ve istek kimliğini tutuyoruz.
     console.error(
       JSON.stringify({ requestId: c.get("requestId"), event: "internal_error" }),
     );

@@ -6,7 +6,7 @@
 
 > **Verified on 30 November 2026: 44/44 local tests passed.** Deno format, lint and
 > type-check passed; seed created two demo users and 20 tasks exactly once; 16 real HTTP
-> responses were captured with passwords and JWTs redacted. Commit `f5186ec` has five
+> responses were captured with passwords and JWTs redacted. Commit `93c55b5` has six
 > repository commits in its history, and GitHub Actions CI passed on that commit.
 
 ## Run the project
@@ -347,9 +347,9 @@ The 44 tests cover authentication, JWT, owner isolation, CRUD, pagination, valid
 soft delete and restore, DB migrations, role permissions, SQL summary, health checks, rate
 limiting, transaction rollback, and the two new seed tests.
 
-**GitHub Actions CI (verified):** The fifth commit `f5186ec` ran the repository's format,
-lint, TypeScript and test workflow successfully:
-https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46314786796
+**GitHub Actions CI (verified):** Commit `93c55b5` ran the repository's format, lint,
+TypeScript and test workflow successfully:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46315439576
 
 An earlier CI run failed because a Markdown file was not formatted; the failure was
 corrected and is retained in the development log:
@@ -389,9 +389,9 @@ WHERE ("tasks"."user_id" = ? AND "tasks"."deleted_at" IS NULL)
 GROUP BY "tasks"."status";
 ```
 
-In this specific teaching example, the naive four queries grow with the number of status
-groups, not the number of task rows. The one-query version uses fewer DB round trips;
-`tests/summary_test.ts` checks identical counts and ownership.
+This is a fixed four-query example, not a classic N+1 loop: the number of queries does not
+grow with the number of tasks. The optimized version returns the same counts with one
+grouped SQL query. `tests/summary_test.ts` checks both results and ownership.
 
 ## Bonus 7: JWT instead of sessions
 
@@ -399,6 +399,13 @@ Bearer tokens are HS256-signed with `jose`, include subject, expiry and role cla
 expire after one hour. Verification restricts the algorithm and rejects
 expired/altered/wrong-secret tokens. The session table remains only for migration
 compatibility; login does not create session rows.
+
+**JWT vs. database sessions:** A database session can be revoked by deleting its row, but
+checking each request requires a database lookup. Our JWT expires after one hour; its
+signature and expiry can be checked without querying the session table. The trade-off is
+revocation: a stolen token remains valid until expiry unless we add a denylist or rotate
+the signing secret. After a role change, users must also log in again to get a token with
+the updated role.
 
 ## Bonus 9: Roles (RBAC)
 
@@ -408,11 +415,27 @@ required after promotion to receive a new signed role claim. `GET /api/admin/use
 401 without a token, 403 to an ordinary user and 200 to an admin; password hashes are
 excluded from the response.
 
+**401 vs. 403:** A missing or invalid JWT returns `401 Unauthorized`. A valid JWT without
+the `admin` role returns `403 Forbidden`. An administrator can access the same
+`/api/admin/users` route and receives `200 OK`. The RBAC tests cover all three cases.
+
 ## Bonus 10: Logging and request ids
 
 Responses carry `x-request-id`; errors also include the same `requestId`. The server emits
 JSON logs containing request ID, method, path, status and duration, but never passwords,
 JWTs or authorization headers. Dedicated tests cover this.
+
+**Actual log lines from the 30 November test run:** One registration succeeded (`201`),
+while a duplicate e-mail was rejected (`409`).
+
+```json
+{"requestId":"0cea33a6-3435-431e-8f7d-66dc416533f1","method":"POST","path":"/auth/register","status":201,"ms":110}
+{"requestId":"6ceeb17e-5ae8-4ecf-8808-53b8158ab22f","method":"POST","path":"/auth/register","status":409,"ms":4}
+```
+
+The middleware logs the request id, method, path, status and elapsed time. It does not log
+request bodies or authorization headers. A test in `tests/auth_test.ts` also checks that
+passwords and JWTs are absent from the captured logs.
 
 ## Bonus 11: Health, readiness and configuration
 
@@ -453,10 +476,10 @@ password is stored only in the untracked local `.env` file; it is not included h
 
 Repository: https://github.com/TUGW59/sen0415-tasks-api
 
-Five commits exist through `f5186ec`, including project initialization, Drizzle
-migrations, authentication and Tasks API, CI/documentation correction, and seed plus HTTP
-evidence. The latest CI run completed successfully:
-https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46314786796
+Six commits exist through `93c55b5`, including project initialization, Drizzle migrations,
+authentication and Tasks API, CI/documentation correction, and seed plus HTTP evidence.
+The latest CI run completed successfully:
+https://github.com/TUGW59/sen0415-tasks-api/actions/runs/46315439576
 
 `.gitignore` excludes `.env`, SQLite files and generated dependencies.
 
@@ -490,7 +513,7 @@ above with implementation and verification evidence.
 - [x] Attribution added to README and 32 source files.
 - [x] 16 real HTTP response bodies recorded in README; passwords and JWTs redacted.
 - [x] Seed runs twice without duplicate demo records and has two passing tests.
-- [x] Five commits pushed to GitHub, latest CI successful (`f5186ec`).
+- [x] At least six commits pushed to GitHub; CI for `93c55b5` successful.
 - [x] `deno fmt --check`, `deno lint`, `deno task check` and `deno task test` passed.
 - [x] Submission ZIP built by `scripts/package_submission.ps1`.
 - [ ] Inspect the ZIP for secrets, local databases and correct project structure.
