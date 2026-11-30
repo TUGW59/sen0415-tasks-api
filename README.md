@@ -519,3 +519,307 @@ above with implementation and verification evidence.
 - [ ] Inspect the ZIP for secrets, local databases and correct project structure.
 - [ ] Upload the final ZIP to CATS before the deadline and confirm its submitted status.
 - [ ] Be ready to explain the API and only the bonuses implemented above.
+
+## R8: Manually executed curl verification (30 November 2026)
+
+These are **real `curl.exe` requests and server responses observed in PowerShell**, not
+generated example responses. Requests were sent to `http://localhost:8001` on 30
+November 2026. The JWT stayed in `$token` and the password stayed in a temporary
+`$bodyFile`; neither secret is published here. The task ID obtained from the create
+response was stored as `$taskId = 24`.
+
+The register/login data file was produced by `ConvertTo-Json` and stored outside the
+repository. The create body contained
+`{"title":"R8 curl test task","status":"todo","priority":"medium"}` and the update body
+contained `{"title":"Updated R8 task","status":"done","priority":"high"}`. The server
+responses below are quoted from the actual terminal output.
+
+### Health endpoint
+
+```powershell
+curl.exe -i http://localhost:8001/health
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 5a11233f-57eb-4ad3-b3a4-fbf3a7864716
+content-type: application/json
+
+{"ok":true}
+```
+
+### Liveness endpoint
+
+```powershell
+curl.exe -i http://localhost:8001/healthz
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 8adff1d8-ff4b-4a1d-92f2-1e27d36ed9e0
+content-type: application/json
+
+{"ok":true}
+```
+
+### Readiness endpoint
+
+```powershell
+curl.exe -i http://localhost:8001/readyz
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 08abb8a6-9534-4120-a580-bb1d4ac61e66
+content-type: application/json
+
+{"ready":true}
+```
+
+### Tasks without token
+
+```powershell
+curl.exe -i http://localhost:8001/api/tasks
+```
+
+```http
+HTTP/1.1 401 Unauthorized
+x-request-id: bcf6bcb9-7782-422c-88a3-566b75bb55c6
+content-type: application/json
+
+{"error":"unauthorized","requestId":"bcf6bcb9-7782-422c-88a3-566b75bb55c6"}
+```
+
+### Registration
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/auth/register" `
+    -H "Content-Type: application/json" `
+    --data-binary "@$bodyFile"
+```
+
+```http
+HTTP/1.1 201 Created
+x-request-id: 775850ac-cb32-466e-86a2-dd26e6fa75df
+content-type: application/json
+
+{"id":4,"email":"r8-64a975e9@example.test"}
+```
+
+The temporary `$bodyFile` contained a randomly generated password. Its contents are
+intentionally not included.
+
+### Login (JWT captured without printing)
+
+```powershell
+$loginResult = curl.exe -sS -X POST "http://localhost:8001/auth/login" `
+    -H "Content-Type: application/json" `
+    --data-binary "@$bodyFile" | ConvertFrom-Json
+$token = $loginResult.token
+if (-not $token) { throw "Login failed" }
+```
+
+The command returned a JWT and subsequent authenticated requests succeeded. The original
+login command did **not** print an HTTP status line or token; do not claim a separately
+observed `200` here. `$token` stayed in the PowerShell session.
+
+### List own tasks
+
+```powershell
+curl.exe -i "http://localhost:8001/api/tasks" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 5881790b-4172-448e-8840-ddaf37bd1197
+content-type: application/json
+
+{"items":[{"id":23,"userId":4,"title":"Welcome — your first task","status":"todo","priority":"medium","createdAt":1796052628,"deletedAt":null}],"page":1,"limit":20,"total":1}
+```
+
+### Create a task
+
+```powershell
+curl.exe -sS -D $headersFile -o $responseFile `
+    -X POST "http://localhost:8001/api/tasks" `
+    -H "Authorization: Bearer $token" `
+    -H "Content-Type: application/json" `
+    --data-binary "@$taskFile"
+Get-Content $headersFile
+Get-Content $responseFile
+```
+
+```http
+HTTP/1.1 201 Created
+x-request-id: 924f5417-0f99-46dd-aa5a-d168bcdf4fcf
+content-type: application/json
+
+{"id":24,"userId":4,"title":"R8 curl test task","status":"todo","priority":"medium","createdAt":1796052833,"deletedAt":null}
+```
+
+### Get task
+
+```powershell
+curl.exe -i "http://localhost:8001/api/tasks/$taskId" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 4b930a15-8c12-4660-a6a6-3b83c03004d8
+content-type: application/json
+
+{"id":24,"userId":4,"title":"R8 curl test task","status":"todo","priority":"medium","createdAt":1796052833,"deletedAt":null}
+```
+
+### Update task
+
+```powershell
+curl.exe -i -X PUT "http://localhost:8001/api/tasks/$taskId" `
+    -H "Authorization: Bearer $token" `
+    -H "Content-Type: application/json" `
+    --data-binary "@$taskFile"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 913d7dad-5521-4e22-9e84-9911041ea1ff
+content-type: application/json
+
+{"id":24,"userId":4,"title":"Updated R8 task","status":"done","priority":"high","createdAt":1796052833,"deletedAt":null}
+```
+
+### Status filter and pagination
+
+```powershell
+curl.exe -i "http://localhost:8001/api/tasks?page=1&limit=2&status=done" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 946af4d9-487b-41e9-bca0-af89506c748b
+content-type: application/json
+
+{"items":[{"id":24,"userId":4,"title":"Updated R8 task","status":"done","priority":"high","createdAt":1796052833,"deletedAt":null}],"page":1,"limit":2,"total":1}
+```
+
+### Delete own task
+
+```powershell
+curl.exe -i -X DELETE "http://localhost:8001/api/tasks/$taskId" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: eb3df420-b72a-4978-8514-19069e97efd9
+content-type: application/json
+
+{"ok":true}
+```
+
+### Deleted task is hidden
+
+```powershell
+curl.exe -i "http://localhost:8001/api/tasks/$taskId" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 404 Not Found
+x-request-id: a5ff86ea-d3a2-4392-b8d4-a00005dd959d
+content-type: application/json
+
+{"error":"not found","requestId":"a5ff86ea-d3a2-4392-b8d4-a00005dd959d"}
+```
+
+### Restore the deleted task
+
+```powershell
+curl.exe -i -X POST "http://localhost:8001/api/tasks/$taskId/restore" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 5fdc778e-f353-45cc-a9ff-3814e2273664
+content-type: application/json
+
+{"id":24,"userId":4,"title":"Updated R8 task","status":"done","priority":"high","createdAt":1796052833,"deletedAt":null}
+```
+
+### Read restored task
+
+```powershell
+curl.exe -i "http://localhost:8001/api/tasks/$taskId" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 10a48dc4-76ca-4022-82f3-7cceb176617c
+content-type: application/json
+
+{"id":24,"userId":4,"title":"Updated R8 task","status":"done","priority":"high","createdAt":1796052833,"deletedAt":null}
+```
+
+### Summary for signed-in user
+
+```powershell
+curl.exe -i "http://localhost:8001/api/me/summary" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 200 OK
+x-request-id: 925e7fe4-f67b-4fb6-939b-aba761ef62aa
+content-type: application/json
+
+{"todo":1,"in-progress":0,"done":1}
+```
+
+### Role-based access denied
+
+```powershell
+curl.exe -i "http://localhost:8001/api/admin/users" `
+    -H "Authorization: Bearer $token"
+```
+
+```http
+HTTP/1.1 403 Forbidden
+x-request-id: 64a0a089-f330-44fd-94bf-8ffb910b1d98
+content-type: application/json
+
+{"error":"forbidden","requestId":"64a0a089-f330-44fd-94bf-8ffb910b1d98"}
+```
+
+**Observed outcome:** Registration, authentication, owner-scoped task CRUD,
+pagination/filtering, soft delete/restore, summary and RBAC worked during these live
+requests. The standalone login response status was not captured; token issuance and
+subsequent authenticated requests were verified.
+
+## Bonus 3: SQL statements captured on 30 November 2026
+
+The following output was captured using `deno task summary:compare` with a disposable
+SQLite database and Drizzle query logging enabled. Both versions produced the same
+summary:
+
+```text
+--- Naive: expect one SELECT and three COUNTs ---
+Query: select "id" from "tasks" where ("tasks"."user_id" = ? and "tasks"."deleted_at" is null) -- params: [1]
+Query: select count(*) from "tasks" where (("tasks"."user_id" = ? and "tasks"."deleted_at" is null) and "tasks"."status" = ?) -- params: [1, "todo"]
+Query: select count(*) from "tasks" where (("tasks"."user_id" = ? and "tasks"."deleted_at" is null) and "tasks"."status" = ?) -- params: [1, "in-progress"]
+Query: select count(*) from "tasks" where (("tasks"."user_id" = ? and "tasks"."deleted_at" is null) and "tasks"."status" = ?) -- params: [1, "done"]
+NAIVE_QUERY_COUNT=4 {"todo":1,"in-progress":1,"done":1}
+--- Optimized: expect one SELECT ... GROUP BY ---
+Query: select "status", count(*) from "tasks" where ("tasks"."user_id" = ? and "tasks"."deleted_at" is null) group by "tasks"."status" -- params: [1]
+OPTIMIZED_QUERY_COUNT=1 {"todo":1,"in-progress":1,"done":1}
+```
+
+The naive implementation makes four **fixed** queries for the three supported statuses. It
+is not a classic N+1 query loop. Its initial task-list query also transfers more rows as a
+user's dataset grows. The optimized implementation aggregates in SQLite with `GROUP BY`,
+returning the same counts with one database query. No large-dataset timing benchmark is
+claimed here.
